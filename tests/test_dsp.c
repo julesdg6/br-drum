@@ -173,7 +173,7 @@ void test_sawtooth_waveform(void) {
     
     int16_t prev_sample = 0;
     int resets = 0;
-    int ramp_count = 0;
+    int total_ramp_samples = 0;
     
     // Generate samples and check for ramps
     for (int i = 0; i < 4410; i++) {
@@ -182,22 +182,22 @@ void test_sawtooth_waveform(void) {
         // Detect reset (large negative jump after positive)
         if (prev_sample > 20000 && sample < -20000) {
             resets++;
-            ramp_count = 0;
         }
         
         // Count monotonic increases (ramp going up)
         if (sample > prev_sample) {
-            ramp_count++;
+            total_ramp_samples++;
         }
         
         prev_sample = sample;
     }
     
-    // Should see ~100 resets in 100ms at 440Hz
-    ASSERT(resets >= 90 && resets <= 110, "Sawtooth reset count wrong");
+    // Should see ~44 resets in 100ms at 440Hz
+    // (4410 samples * 440 Hz / 44100 samples/sec = 44 cycles)
+    ASSERT(resets >= 40 && resets <= 48, "Sawtooth reset count wrong");
     
-    // Most samples should be increasing (ramp)
-    ASSERT(ramp_count > 3000, "Sawtooth not enough ramp samples");
+    // Most samples should be increasing (ramp) - expect ~99% based on sawtooth shape
+    ASSERT(total_ramp_samples > 4000, "Sawtooth not enough ramp samples");
 }
 
 /**

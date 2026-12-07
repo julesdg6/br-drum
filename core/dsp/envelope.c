@@ -140,23 +140,28 @@ void envelope_gate_off(envelope_t *env, uint32_t sample_rate) {
 int16_t envelope_next(envelope_t *env) {
     switch (env->stage) {
         case ENV_ATTACK:
-            // Increase toward peak with rounding
-            env->level += (int16_t)((env->attack_rate + 32767) >> 16);
-            if (env->level >= 32767) {
+            // Increase toward peak with rounding, using int32 to prevent overflow
+            int32_t attack_step = (env->attack_rate + 32767) >> 16;
+            int32_t new_level = (int32_t)env->level + attack_step;
+            if (new_level >= 32767) {
                 env->level = 32767;
                 env->stage = ENV_DECAY;
+            } else {
+                env->level = (int16_t)new_level;
             }
             break;
             
         case ENV_DECAY:
             // Decrease toward sustain level with rounding
             // Ensure we always decrease by at least 1 to guarantee monotonic decrease
-            int16_t decay_step = (int16_t)(((env->decay_rate + 32767) >> 16));
+            int32_t decay_step = ((env->decay_rate + 32767) >> 16);
             if (decay_step < 1) decay_step = 1;
-            env->level -= decay_step;
-            if (env->level <= env->sustain_level) {
+            new_level = (int32_t)env->level - decay_step;
+            if (new_level <= (int32_t)env->sustain_level) {
                 env->level = env->sustain_level;
                 env->stage = ENV_SUSTAIN;
+            } else {
+                env->level = (int16_t)new_level;
             }
             break;
             
@@ -166,12 +171,14 @@ int16_t envelope_next(envelope_t *env) {
             
         case ENV_RELEASE:
             // Decrease toward zero with rounding
-            int16_t release_step = (int16_t)(((env->release_rate + 32767) >> 16));
+            int32_t release_step = ((env->release_rate + 32767) >> 16);
             if (release_step < 1) release_step = 1;
-            env->level -= release_step;
-            if (env->level <= 0) {
+            new_level = (int32_t)env->level - release_step;
+            if (new_level <= 0) {
                 env->level = 0;
                 env->stage = ENV_IDLE;
+            } else {
+                env->level = (int16_t)new_level;
             }
             break;
             
