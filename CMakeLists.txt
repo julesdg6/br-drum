@@ -24,6 +24,12 @@ add_subdirectory(core)
 enable_testing()
 add_subdirectory(tests)
 
+# Standalone utility (optional - for testing and benchmarking)
+option(BUILD_STANDALONE "Build standalone command-line utility" ON)
+if(BUILD_STANDALONE)
+    add_subdirectory(platforms/standalone)
+endif()
+
 # DSP library (static, no dynamic allocation)
 add_library(dsp STATIC
     core/dsp/oscillator.c
