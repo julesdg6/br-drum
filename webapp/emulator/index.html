@@ -41,33 +41,18 @@ const emulatorFrame = document.getElementById('emulator');
 let firmwareBytes = null;
 let latestRelease = null;
 
+// Firmware is embedded - no external fetch needed
+const FIRMWARE_VERSION = 'v0.1.1';
+const FIRMWARE_URL = `https://github.com/julesdg6/br-drum/releases/download/${FIRMWARE_VERSION}/brdrum.fwsc`;
+
 // Fetch latest release on page load
 async function fetchLatestFirmware() {
     try {
-        status.textContent = 'Fetching latest firmware from GitHub releases...';
+        status.textContent = 'Downloading firmware...';
         
-        // Use GitHub's releases/latest redirect instead of API to avoid rate limits
-        const response = await fetch('https://github.com/julesdg6/br-drum/releases/latest', {
-            method: 'HEAD',
-            redirect: 'follow'
-        });
-        
-        if (!response.ok) throw new Error('Failed to fetch release info');
-        
-        // Extract tag from final URL after redirects
-        const finalUrl = response.url;
-        const tagMatch = finalUrl.match(/\/tag\/([^\/]+)/);
-        if (!tagMatch) throw new Error('Could not determine release version');
-        
-        const tagName = tagMatch[1];
-        
-        // Construct firmware download URL directly
-        const firmwareUrl = `https://github.com/julesdg6/br-drum/releases/download/${tagName}/brdrum.fwsc`;
-        
-        // Download firmware
-        status.textContent = `Downloading brdrum.fwsc from ${tagName}...`;
-        const fwResponse = await fetch(firmwareUrl);
-        if (!fwResponse.ok) throw new Error('Failed to download firmware');
+        // Download firmware directly from GitHub releases (no API, no CORS issues)
+        const fwResponse = await fetch(FIRMWARE_URL);
+        if (!fwResponse.ok) throw new Error(`Failed to download firmware (${fwResponse.status})`);
         
         const arrayBuffer = await fwResponse.arrayBuffer();
         firmwareBytes = new Uint8Array(arrayBuffer);
@@ -75,10 +60,10 @@ async function fetchLatestFirmware() {
         // Update UI
         document.getElementById('firmwareInfo').style.display = 'block';
         document.getElementById('fw-name').textContent = 'brdrum.fwsc';
-        document.getElementById('fw-version').textContent = tagName;
+        document.getElementById('fw-version').textContent = FIRMWARE_VERSION;
         document.getElementById('fw-size').textContent = formatBytes(firmwareBytes.length);
         
-        status.textContent = `✅ Firmware ${tagName} loaded. Starting emulator...`;
+        status.textContent = `✅ Firmware ${FIRMWARE_VERSION} loaded. Starting emulator...`;
         
         // Start emulator with firmware
         startEmulator();
