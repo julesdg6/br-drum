@@ -107,17 +107,30 @@ static int16_t sine_from_phase(uint32_t phase) {
     
     // Generate first quadrant sine approximation using parabolic shape
     // For a sine-like curve from 0 to peak and back to 0
+    // Use quadratic curve: y = peak * sin(π * pos / 1024)
+    // Approximate with: y = peak * 4 * (pos/1024) * (1 - pos/1024) for pos in [0, 512]
+    // Then mirror for pos in [512, 1024]
     int32_t y;
+    int32_t peak = 32767;
+    int32_t normalized_pos;
+    
     if (pos < 512) {
         // Rising: 0 to peak
-        y = (int32_t)pos * 64;  // 0 to 32768
+        // Normalize to [0, 1] range in fixed point
+        normalized_pos = (pos * 32768) / 512;  // 0 to 32768
+        y = (peak * normalized_pos) / 32768;
+        y = y * (32768 - normalized_pos) * 4 / 32768;  // Parabolic curve
     } else {
         // Falling: peak to 0
-        y = (int32_t)(1023 - pos) * 64;  // 32768 to 0
+        int32_t mirror_pos = 1023 - pos;  // Mirror position
+        normalized_pos = (mirror_pos * 32768) / 512;
+        y = (peak * normalized_pos) / 32768;
+        y = y * (32768 - normalized_pos) * 4 / 32768;
     }
     
     // Clamp to Q15 range
-    if (y > 32767) y = 32767;
+    if (y > peak) y = peak;
+    if (y < 0) y = 0;
     
     // Apply quadrant transformations to create full sine wave
     int16_t result;
@@ -127,7 +140,7 @@ static int16_t sine_from_phase(uint32_t phase) {
             break;
             
         case 1:  // π/2 to π: positive, decreasing from peak to 0
-            result = (int16_t)(32767 - y);
+            result = (int16_t)(peak - y);
             break;
             
         case 2:  // π to 3π/2: negative, decreasing from 0 to -peak
@@ -136,7 +149,7 @@ static int16_t sine_from_phase(uint32_t phase) {
             
         case 3:  // 3π/2 to 2π: negative, increasing from -peak to 0
         default:
-            result = (int16_t)(-(32767 - y));
+            result = (int16_t)(-(peak - y));
             break;
     }
     
