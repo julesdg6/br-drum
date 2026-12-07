@@ -1,0 +1,120 @@
+{
+  "name": "Acoustic Drum Kit",
+  "description": "Acoustic drum kit with realistic samples",
+  "version": "1.0",
+  "license": "CC0 1.0 (Public Domain)",
+  "source": "To be updated with actual sample source",
+  "pieces": [
+    {
+      "id": 0,
+      "name": "Acoustic Kick",
+      "midi_note": 36,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/kick.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 1,
+      "name": "Acoustic Snare",
+      "midi_note": 38,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/snare.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0,
+        "snare_decay": 0.3
+      }
+    },
+    {
+      "id": 2,
+      "name": "Closed Hi-Hat",
+      "midi_note": 42,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/hihat_closed.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 3,
+      "name": "Open Hi-Hat",
+      "midi_note": 46,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/hihat_open.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 4,
+      "name": "Low Tom",
+      "midi_note": 45,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/tom_low.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 5,
+      "name": "Mid Tom",
+      "midi_note": 47,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/tom_mid.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 6,
+      "name": "High Tom",
+      "midi_note": 48,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/tom_high.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 7,
+      "name": "Floor Tom",
+      "midi_note": 41,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/tom_floor.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 8,
+      "name": "Ride Cymbal",
+      "midi_note": 51,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/ride.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    },
+    {
+      "id": 9,
+      "name": "Crash Cymbal",
+      "midi_note": 49,
+      "engine": "pcm_playback",
+      "sample_path": "acoustic_kit/crash.wav",
+      "parameters": {
+        "gain": 1.0,
+        "tune": 0.0
+      }
+    }
+  ]
+}

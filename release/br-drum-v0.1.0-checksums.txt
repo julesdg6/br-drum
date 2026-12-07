@@ -1,0 +1,6 @@
+BR-DRUM v0.1.0 Release Checksums
+==================================================
+
+a09c6e30fe4f5b467261e3dd522223e04a9351542fca21c9776bf32ba17130ce  br-drum.lv2/br-drum.so
+66565f9374b51af2095425fa341f7ad7219175b9ae19606bd89d6fe19510d4bb  br-drum.lv2/manifest.ttl
+a992d6c23f8576afb0fa9fde62ae958f39d99075c2db317a70a0c5e655b70d7e  br-drum-v0.1.0-linux-x86_64/bin/br-standalone
