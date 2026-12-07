@@ -30,6 +30,9 @@ if(BUILD_STANDALONE)
     add_subdirectory(platforms/standalone)
 endif()
 
+# Tools (sample loader utility, etc.)
+add_subdirectory(tools)
+
 # DSP library (static, no dynamic allocation)
 add_library(dsp STATIC
     core/dsp/oscillator.c

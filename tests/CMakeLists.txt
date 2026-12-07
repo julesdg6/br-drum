@@ -20,6 +20,7 @@ add_test(NAME dsp_tests COMMAND test_dsp)
 add_executable(test_engine test_engine.c
     ${CMAKE_SOURCE_DIR}/core/engines/engine.c
     ${CMAKE_SOURCE_DIR}/core/engines/analogue_drum.c
+    ${CMAKE_SOURCE_DIR}/core/engines/linndrum_drum.c
     ${CMAKE_SOURCE_DIR}/core/dsp/oscillator.c
     ${CMAKE_SOURCE_DIR}/core/dsp/envelope.c
 )
@@ -31,6 +32,78 @@ target_include_directories(test_engine PRIVATE
 target_link_libraries(test_engine m)
 
 add_test(NAME engine_tests COMMAND test_engine)
+
+# Sequencer tests
+add_executable(test_sequencer test_sequencer.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/pattern.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/sequencer.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/rhythm_generator.c
+)
+
+target_include_directories(test_sequencer PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+)
+
+target_link_libraries(test_sequencer m)
+
+add_test(NAME sequencer_tests COMMAND test_sequencer)
+
+# PCM Player tests
+add_executable(test_pcm_player test_pcm_player.c
+    ${CMAKE_SOURCE_DIR}/core/engines/pcm_player.c
+    ${CMAKE_SOURCE_DIR}/core/engines/sample_loader.c
+)
+
+target_include_directories(test_pcm_player PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+)
+
+target_link_libraries(test_pcm_player m)
+
+add_test(NAME pcm_player_tests COMMAND test_pcm_player)
+
+# LinnDrum tests
+add_executable(test_linndrum test_linndrum.c
+    ${CMAKE_SOURCE_DIR}/core/engines/linndrum_drum.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/oscillator.c
+)
+
+target_include_directories(test_linndrum PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+)
+
+target_link_libraries(test_linndrum m)
+
+add_test(NAME linndrum_tests COMMAND test_linndrum)
+
+# TR-909 tests
+add_executable(test_tr909 test_tr909.c
+    ${CMAKE_SOURCE_DIR}/core/engines/tr909_drum.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/oscillator.c
+)
+
+target_include_directories(test_tr909 PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+)
+
+target_link_libraries(test_tr909 m)
+
+add_test(NAME tr909_tests COMMAND test_tr909)
+
+# Mixer and Effects tests
+add_executable(test_mixer_effects test_mixer_effects.c
+    ${CMAKE_SOURCE_DIR}/core/mixer/mixer.c
+    ${CMAKE_SOURCE_DIR}/core/mixer/master_bus.c
+    ${CMAKE_SOURCE_DIR}/core/effects/effects.c
+)
+
+target_include_directories(test_mixer_effects PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+)
+
+target_link_libraries(test_mixer_effects m)
+
+add_test(NAME mixer_effects_tests COMMAND test_mixer_effects)
 
 # Smoke test to verify build system works
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/smoke_test.c "

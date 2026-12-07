@@ -6,6 +6,7 @@
  */
 
 #include "engine.h"
+#include "linndrum_drum.h"
 #include "../dsp/oscillator.h"
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,23 @@
 #define GM_ACOUSTIC_SNARE 38
 #define GM_ELECTRIC_SNARE 40
 #define GM_CLOSED_HI_HAT 42
+
+// LinnDrum supported notes
+#define LINNRUM_NOTE_KICK_ALT 35
+#define LINNRUM_NOTE_KICK_MAIN 36
+#define LINNRUM_NOTE_SNARE 38
+#define LINNRUM_NOTE_CLAP 39
+#define LINNRUM_NOTE_TOM_LOW 41
+#define LINNRUM_NOTE_TOM_HIGH 48
+#define LINNRUM_NOTE_COWBELL 56
+
+// Forward declarations for internal functions
+static int find_free_voice(br_drum_engine_t* engine);
+static uint32_t calc_freq_increment(float frequency, uint32_t sample_rate);
+static int16_t calc_envelope_increment(int16_t level_start, int16_t level_end,
+                                       float time_ms, uint32_t sample_rate);
+static void init_kick_voice(br_drum_voice_t* voice, int midi_note, 
+                            float velocity, uint32_t sample_rate);
 
 // Envelope stages
 #define ENV_STAGE_OFF 0
@@ -30,6 +48,109 @@
 #define KICK_END_FREQ 40.0f        // Ending frequency after pitch drop
 #define KICK_PITCH_DECAY_MS 50.0f  // Pitch envelope decay time (ms)
 #define KICK_AMPLITUDE_DECAY_MS 400.0f  // Amplitude envelope decay (ms)
+
+/**
+ * Check if a MIDI note maps to a LinnDrum sound
+ * 
+ * @param note MIDI note number
+ * @return 1 if note is a LinnDrum sound, 0 otherwise
+ */
+static int is_linndrum_note(int note) {
+    switch (note) {
+        case LINNRUM_NOTE_KICK_ALT:   // 35
+        case LINNRUM_NOTE_KICK_MAIN:  // 36
+        case LINNRUM_NOTE_SNARE:      // 38
+        case LINNRUM_NOTE_CLAP:       // 39
+        case LINNRUM_NOTE_COWBELL:    // 56
+            return 1;
+        default:
+            // Toms: notes 41-48 (GM mapped toms)
+            return (note >= LINNRUM_NOTE_TOM_LOW && note <= LINNRUM_NOTE_TOM_HIGH);
+    }
+}
+
+/**
+ * Trigger a LinnDrum sound for a note
+ * 
+ * Routes the note to the appropriate LinnDrum model and stores
+ * the synthesis state in the voice for processing.
+ * 
+ * @param voice Voice to initialize
+ * @param note MIDI note number
+ * @param velocity Velocity (0.0-1.0)
+ * @param sample_rate Sample rate in Hz
+ */
+static void init_linndrum_voice(br_drum_voice_t* voice, int note, 
+                                 float velocity, uint32_t sample_rate) {
+    br_drum_linndrum_note_t linndrum_note = br_drum_linndrum_get_note(note);
+    
+    voice->active = 1;
+    voice->midi_note = note;
+    voice->velocity = velocity;
+    voice->envelope_stage = ENV_STAGE_ATTACK;
+    voice->envelope_counter = 0;
+    voice->phase_accumulator = 0;
+    
+    // Set up synthesis based on LinnDrum note type
+    switch (linndrum_note.type) {
+        case BR_DRUM_LINNRUM_KICK_MAIN:
+        case BR_DRUM_LINNRUM_KICK_ALT:
+            // Use kick parameters from mapping
+            voice->frequency_increment = calc_freq_increment(
+                linndrum_note.params.kick.start_frequency, sample_rate);
+            voice->envelope_level = (int16_t)(32767 * velocity);
+            voice->envelope_increment = calc_envelope_increment(
+                voice->envelope_level, 0, 
+                linndrum_note.params.kick.amplitude_decay_time_ms, sample_rate);
+            break;
+            
+        case BR_DRUM_LINNRUM_SNARE:
+            // Snare uses membrane frequency with noise
+            voice->frequency_increment = calc_freq_increment(
+                linndrum_note.params.snare.membrane_frequency, sample_rate);
+            voice->envelope_level = (int16_t)(32767 * velocity);
+            voice->envelope_increment = calc_envelope_increment(
+                voice->envelope_level, 0, 
+                linndrum_note.params.snare.amplitude_decay_time_ms, sample_rate);
+            break;
+            
+        case BR_DRUM_LINNRUM_CLAP:
+            // Clap uses noise-based synthesis
+            voice->frequency_increment = calc_freq_increment(1000.0f, sample_rate);
+            voice->envelope_level = (int16_t)(32767 * velocity);
+            voice->envelope_increment = calc_envelope_increment(
+                voice->envelope_level, 0, 
+                linndrum_note.params.clap.amplitude_decay_time_ms, sample_rate);
+            break;
+            
+        case BR_DRUM_LINNRUM_TOM:
+            // Tom uses pitched synthesis
+            float tom_freq = linndrum_note.params.tom.base_frequency * 
+                           linndrum_note.params.tom.pitch_ratio;
+            voice->frequency_increment = calc_freq_increment(tom_freq, sample_rate);
+            voice->envelope_level = (int16_t)(32767 * velocity);
+            voice->envelope_increment = calc_envelope_increment(
+                voice->envelope_level, 0, 
+                linndrum_note.params.tom.amplitude_decay_time_ms, sample_rate);
+            break;
+            
+        case BR_DRUM_LINNRUM_COWBELL:
+            // Cowbell uses dual square waves - use average frequency for engine voice
+            float cowbell_freq = (linndrum_note.params.cowbell.frequency_low + 
+                                 linndrum_note.params.cowbell.frequency_high) / 2.0f;
+            voice->frequency_increment = calc_freq_increment(cowbell_freq, sample_rate);
+            voice->envelope_level = (int16_t)(32767 * velocity);
+            voice->envelope_increment = calc_envelope_increment(
+                voice->envelope_level, 0, 
+                linndrum_note.params.cowbell.amplitude_decay_time_ms, sample_rate);
+            break;
+            
+        default:
+            // Fallback to kick
+            init_kick_voice(voice, note, velocity, sample_rate);
+            return;
+    }
+}
 
 /**
  * Find a free voice in the pool
@@ -240,6 +361,8 @@ void br_drum_engine_process(br_drum_engine_t* engine, float** outputs, int num_s
 
 /**
  * Trigger a MIDI note
+ * 
+ * Routes to LinnDrum models for supported notes, otherwise uses 808 kick.
  */
 void br_drum_trigger_note(br_drum_engine_t* engine, int note, float velocity) {
     if (engine == NULL) {
@@ -256,10 +379,15 @@ void br_drum_trigger_note(br_drum_engine_t* engine, int note, float velocity) {
     
     br_drum_voice_t* voice = &engine->voice_pool[voice_index];
     
-    // Initialize voice based on note
-    // For now, all notes use the 808 kick model
-    // Future: add different models for snare, hi-hat, etc.
-    init_kick_voice(voice, note, velocity, engine->sample_rate);
+    // Initialize voice based on note mapping
+    if (is_linndrum_note(note)) {
+        // Use LinnDrum models for supported notes
+        init_linndrum_voice(voice, note, velocity, engine->sample_rate);
+    } else {
+        // Fallback to 808 kick model for other notes
+        init_kick_voice(voice, note, velocity, engine->sample_rate);
+    }
+    
     voice->trigger_sample = engine->current_sample;
 }
 
