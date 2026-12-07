@@ -70,7 +70,15 @@ int main(void) {
     
     // Process audio in blocks of 64 samples
     int samples_processed = 0;
-    float* outputs[1] = {(float*)audio_buffer};
+    float* float_buffer = (float*)malloc(num_samples * sizeof(float));
+    if (!float_buffer) {
+        fprintf(stderr, "Failed to allocate float buffer\n");
+        free(audio_buffer);
+        br_drum_engine_destroy(engine);
+        return 1;
+    }
+    
+    float* outputs[1] = {float_buffer};
     
     while (samples_processed < num_samples) {
         int block_size = 64;
@@ -84,10 +92,12 @@ int main(void) {
     
     // Convert float to 16-bit integer
     for (int i = 0; i < num_samples; i++) {
-        float sample = outputs[0][i];
+        float sample = float_buffer[i];
         int16_t int_sample = (int16_t)(sample * 32767.0f);
         audio_buffer[i] = int_sample;
     }
+    
+    free(float_buffer);
     
     // Write WAV file
     FILE* fp = fopen("kick_test.wav", "wb");
