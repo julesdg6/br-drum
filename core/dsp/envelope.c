@@ -80,6 +80,8 @@ void envelope_trigger(envelope_t *env, uint32_t sample_rate) {
     if (release_samples == 0) release_samples = 1;
     
     // Calculate rates in Q16 format
+    // attack_rate = (32767 << 16) / attack_samples
+    // This gives us the increment per sample in Q16 format
     env->attack_rate = (int32_t)(((int64_t)32767 << 16) / attack_samples);
     env->decay_rate = (int32_t)(((int64_t)(32767 - env->sustain_level) << 16) / decay_samples);
     env->release_rate = (int32_t)(((int64_t)env->level << 16) / release_samples);
@@ -138,18 +140,20 @@ void envelope_gate_off(envelope_t *env, uint32_t sample_rate) {
 int16_t envelope_next(envelope_t *env) {
     switch (env->stage) {
         case ENV_ATTACK:
-            // Increase toward peak
-            env->level += (env->attack_rate >> 16);
+            // Increase toward peak with rounding
+            env->level += (int16_t)((env->attack_rate + 32767) >> 16);
             if (env->level >= 32767) {
                 env->level = 32767;
                 env->stage = ENV_DECAY;
-                env->sample_counter = 0;
             }
             break;
             
         case ENV_DECAY:
-            // Decrease toward sustain level
-            env->level -= (env->decay_rate >> 16);
+            // Decrease toward sustain level with rounding
+            // Ensure we always decrease by at least 1 to guarantee monotonic decrease
+            int16_t decay_step = (int16_t)(((env->decay_rate + 32767) >> 16));
+            if (decay_step < 1) decay_step = 1;
+            env->level -= decay_step;
             if (env->level <= env->sustain_level) {
                 env->level = env->sustain_level;
                 env->stage = ENV_SUSTAIN;
@@ -161,8 +165,10 @@ int16_t envelope_next(envelope_t *env) {
             break;
             
         case ENV_RELEASE:
-            // Decrease toward zero
-            env->level -= (env->release_rate >> 16);
+            // Decrease toward zero with rounding
+            int16_t release_step = (int16_t)(((env->release_rate + 32767) >> 16));
+            if (release_step < 1) release_step = 1;
+            env->level -= release_step;
             if (env->level <= 0) {
                 env->level = 0;
                 env->stage = ENV_IDLE;
