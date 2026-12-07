@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BR-DRUM FM-1 Emulator Test</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+h1 { color: #333; }
+.info { background: #e3f2fd; padding: 1rem; border-radius: 4px; margin: 1rem 0; }
+.controls { margin: 1rem 0; }
+button { background: #1976d2; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; font-size: 1rem; }
+button:hover { background: #1565c0; }
+button:disabled { background: #ccc; cursor: not-allowed; }
+#status { margin: 1rem 0; padding: 0.5rem; background: #f5f5f5; border-radius: 4px; }
+.emulator-frame { width: 100%; height: 600px; border: 1px solid #ddd; border-radius: 4px; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>BR-DRUM FM-1 Emulator Test</h1>
+
+<div class="info">
+<strong>About:</strong> This page tests BR-DRUM firmware in the fm1-emu WebAssembly emulator.
+The emulator runs the actual FM-1 firmware unchanged, so you can test without hardware.
+</div>
+
+<div class="controls">
+<label>
+Firmware package:
+<input type="file" id="fwsc-file" accept=".fwsc">
+</label>
+<button id="load-btn" disabled>Load & Start</button>
+</div>
+
+<div id="status">Select a .fwsc file to begin</div>
+
+<iframe id="emulator" class="emulator-frame" src="about:blank"></iframe>
+
+<script>
+const fileInput = document.getElementById('fwsc-file');
+const loadBtn = document.getElementById('load-btn');
+const status = document.getElementById('status');
+const emulatorFrame = document.getElementById('emulator');
+
+let firmwareBytes = null;
+
+fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    status.textContent = `Reading ${file.name}...`;
+    loadBtn.disabled = true;
+    
+    try {
+        const buffer = await file.arrayBuffer();
+        firmwareBytes = new Uint8Array(buffer);
+        status.textContent = `Loaded ${file.name} (${firmwareBytes.length} bytes). Click "Load & Start" to run.`;
+        loadBtn.disabled = false;
+    } catch (error) {
+        status.textContent = `Error reading file: ${error.message}`;
+    }
+});
+
+loadBtn.addEventListener('click', async () => {
+    if (!firmwareBytes) return;
+    
+    status.textContent = 'Starting emulator...';
+    loadBtn.disabled = true;
+    
+    try {
+        // For now, just show instructions. Full integration requires fm1-emu's wasm module.
+        // The proper integration would:
+        // 1. Load fm1_web.wasm
+        // 2. Instantiate with the firmware package
+        // 3. Render audio and LCD frames
+        // 4. Handle input (keys, MIDI)
+        
+        status.textContent = 'Emulator integration in progress. See README for setup instructions.';
+        
+        // Placeholder: link to the official fm1-emu page where you can test manually
+        const fm1EmuUrl = 'https://joakimeriksson.github.io/fm1-emu/';
+        status.innerHTML = `
+            To test BR-DRUM in the emulator:<br><br>
+            1. Build the firmware: <code>./build_firmware.sh</code><br>
+            2. Open <a href="${fm1EmuUrl}" target="_blank">fm1-emu</a><br>
+            3. Click "Open .fwsc..." and select <code>build/fm1/brdrum.fwsc</code><br>
+            4. Click Start to run BR-DRUM in the emulator<br><br>
+            <strong>Note:</strong> Full in-page integration requires bundling fm1-emu's wasm module (see README_EMULATOR.md).
+        `;
+    } catch (error) {
+        status.textContent = `Error: ${error.message}`;
+        loadBtn.disabled = false;
+    }
+});
+
+// Check if a firmware package is already available (e.g., from a URL parameter)
+const params = new URLSearchParams(location.search);
+const fwscUrl = params.get('fwsc');
+if (fwscUrl) {
+    status.textContent = `Fetching firmware from ${fwscUrl}...`;
+    fetch(fwscUrl)
+        .then(r => r.arrayBuffer())
+        .then(buffer => {
+            firmwareBytes = new Uint8Array(buffer);
+            status.textContent = `Loaded firmware (${firmwareBytes.length} bytes). Click "Load & Start" to run.`;
+            loadBtn.disabled = false;
+        })
+        .catch(error => {
+            status.textContent = `Error fetching firmware: ${error.message}`;
+        });
+}
+</script>
+
+</body>
+</html>
