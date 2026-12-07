@@ -1,0 +1,170 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake build-essential lv2-dev
+    
+    - name: Configure CMake
+      run: |
+        mkdir -p build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+    
+    - name: Build
+      run: |
+        cd build
+        make -j$(nproc)
+    
+    - name: Run tests
+      run: |
+        cd build
+        ctest --output-on-failure
+    
+    - name: Package release
+      run: |
+        VERSION=${GITHUB_REF#refs/tags/}
+        mkdir -p release/br-drum-$VERSION-linux-x86_64/bin
+        mkdir -p release/br-drum-$VERSION-linux-x86_64/lv2
+        mkdir -p release/br-drum-$VERSION-linux-x86_64/assets/kits
+        mkdir -p release/br-drum-$VERSION-linux-x86_64/assets/samples
+        
+        cp build/bin/br-standalone release/br-drum-$VERSION-linux-x86_64/bin/
+        cp -r platforms/lv2/br-drum.lv2 release/br-drum-$VERSION-linux-x86_64/lv2/
+        cp -r assets/kits/* release/br-drum-$VERSION-linux-x86_64/assets/kits/ 2>/dev/null || true
+        cp -r assets/samples/* release/br-drum-$VERSION-linux-x86_64/assets/samples/ 2>/dev/null || true
+        
+        cd release
+        find br-drum-$VERSION-linux-x86_64 -type f -exec sha256sum {} \; > br-drum-$VERSION-linux-x86_64-checksums.txt
+        tar -czf br-drum-$VERSION-linux-x86_64.tar.gz br-drum-$VERSION-linux-x86_64
+        zip -r br-drum-$VERSION-linux-x86_64.zip br-drum-$VERSION-linux-x86_64
+    
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: linux-x86_64-release
+        path: |
+          release/*.tar.gz
+          release/*.zip
+          release/*-checksums.txt
+
+  build-source-archive:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Create source archive
+      run: |
+        VERSION=${GITHUB_REF#refs/tags/}
+        git archive --format=tar.gz --prefix=br-drum-$VERSION/ -o br-drum-$VERSION-source.tar.gz HEAD
+        git archive --format=zip --prefix=br-drum-$VERSION/ -o br-drum-$VERSION-source.zip HEAD
+    
+    - name: Upload source artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: source-archive
+        path: |
+          *.tar.gz
+          *.zip
+
+  create-release:
+    needs: [build-linux-x86_64, build-source-archive]
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+    
+    - name: Create release notes
+      run: |
+        VERSION=${GITHUB_REF#refs/tags/}
+        echo "# BR-DRUM $VERSION" > RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "## What's New" >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "This is the initial release of BR-DRUM, a cross-platform drum machine." >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "### Included Components" >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "- **LV2 Plugin** (Linux x86-64): Native plugin for DAWs" >> RELEASE_NOTES.md
+        echo "- **Standalone Utility**: Command-line WAV renderer and testing tool" >> RELEASE_NOTES.md
+        echo "- **Source Code**: Complete C implementation with build system" >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "### Installation" >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "See the documentation in the source archive for installation instructions." >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "### Checksums" >> RELEASE_NOTES.md
+        echo "" >> RELEASE_NOTES.md
+        echo "All release files include SHA256 checksums for verification." >> RELEASE_NOTES.md
+    
+    - name: Create GitHub Release
+      id: create_release
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ github.ref }}
+        release_name: BR-DRUM ${{ github.ref_name }}
+        body_path: RELEASE_NOTES.md
+        draft: false
+        prerelease: false
+    
+    - name: Upload Release Assets
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64.tar.gz
+        asset_name: br-drum-${{ github.ref_name }}-linux-x86_64.tar.gz
+        asset_content_type: application/gzip
+    
+    - name: Upload ZIP Asset
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64.zip
+        asset_name: br-drum-${{ github.ref_name }}-linux-x86_64.zip
+        asset_content_type: application/zip
+    
+    - name: Upload Source Archive
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./source-archive/br-drum-${{ github.ref_name }}-source.tar.gz
+        asset_name: br-drum-${{ github.ref_name }}-source.tar.gz
+        asset_content_type: application/gzip
+    
+    - name: Upload Checksums
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64-checksums.txt
+        asset_name: br-drum-${{ github.ref_name }}-checksums.txt
+        asset_content_type: text/plain

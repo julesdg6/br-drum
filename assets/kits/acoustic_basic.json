@@ -1,9 +1,11 @@
 {
   "name": "Acoustic Drum Kit",
-  "description": "Acoustic drum kit with realistic samples",
+  "description": "Acoustic drum kit with realistic samples (synthesized placeholders)",
   "version": "1.0",
-  "license": "CC0 1.0 (Public Domain)",
-  "source": "To be updated with actual sample source",
+  "license": "CC0 1.0 (Public Domain) - Synthesized placeholders",
+  "source": "BR-DRUM synthesized samples (replace with CC0 recordings)",
+  "author": "BR-DRUM Team",
+  "created": "2026-12-07",
   "pieces": [
     {
       "id": 0,

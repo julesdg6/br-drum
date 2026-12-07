@@ -1,0 +1,40 @@
+{
+  "name": "TR-808 Basic",
+  "description": "Classic TR-808 drum kit emulation",
+  "version": "1.0",
+  "pieces": [
+    {
+      "id": 0,
+      "name": "Kick",
+      "midi_note": 36,
+      "engine": "analogue_drum",
+      "parameters": {
+        "start_freq": 60.0,
+        "end_freq": 40.0,
+        "pitch_decay_ms": 50.0,
+        "amplitude_decay_ms": 400.0
+      }
+    },
+    {
+      "id": 1,
+      "name": "Snare",
+      "midi_note": 38,
+      "engine": "analogue_drum",
+      "parameters": {
+        "noise_ratio": 0.7,
+        "tone_freq": 180.0,
+        "decay_ms": 200.0
+      }
+    },
+    {
+      "id": 2,
+      "name": "Closed Hi-Hat",
+      "midi_note": 42,
+      "engine": "analogue_drum",
+      "parameters": {
+        "decay_ms": 50.0,
+        "brightness": 0.8
+      }
+    }
+  ]
+}
