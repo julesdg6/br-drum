@@ -215,6 +215,13 @@
                 <li>Click "Install Firmware" and wait for completion</li>
                 <li>Do NOT disconnect the FM-1 during installation</li>
             </ol>
+            
+            <h3 style="margin-top: 20px;">Testing Without Hardware:</h3>
+            <p>Check the "Test Mode" box below to simulate firmware installation without connecting hardware. This validates the installer logic and file handling.</p>
+            <label style="display: flex; align-items: center; margin-top: 10px; cursor: pointer;">
+                <input type="checkbox" id="testMode" style="width: auto; margin-right: 10px;" onchange="toggleTestMode()">
+                <span>Enable Test Mode (no hardware required)</span>
+            </label>
         </div>
     </div>
 
@@ -222,6 +229,7 @@
         let midiAccess = null;
         let selectedPort = null;
         let firmwareData = null;
+        let testMode = false;
         
         // Check for WebMIDI support
         if (navigator.requestMIDIAccess) {
@@ -230,6 +238,17 @@
             updateStatus('error', 'WebMIDI is not supported in this browser. Please use Chrome, Edge, or another compatible browser.');
             document.getElementById('scanBtn').disabled = true;
             document.getElementById('installBtn').disabled = true;
+        }
+        
+        function toggleTestMode() {
+            testMode = document.getElementById('testMode').checked;
+            if (testMode) {
+                updateStatus('info', '🧪 Test mode enabled. Firmware installation will be simulated without hardware.');
+                document.getElementById('scanBtn').textContent = '🧪 Simulate Device Detection';
+            } else {
+                updateStatus('info', 'Ready to install. Connect your FM-1 via USB and click "Scan for Devices".');
+                document.getElementById('scanBtn').textContent = '🔍 Scan for FM-1 Devices';
+            }
         }
         
         // File selection handler
@@ -252,6 +271,15 @@
         
         // Scan for MIDI devices
         async function scanMIDIDevices() {
+            if (testMode) {
+                updateStatus('info', '🧪 Test mode: Simulating device detection...');
+                await sleep(500);
+                selectedPort = { name: 'FM-1 (Test Device)' };
+                updateStatus('success', '🧪 Test device detected: FM-1 (Test Device)');
+                updateInstallButton();
+                return;
+            }
+            
             try {
                 updateStatus('info', 'Scanning for MIDI devices...');
                 
@@ -326,21 +354,27 @@
                     0xF7   // End of SysEx
                 ]);
                 
-                port.send(sysex);
+                if (!testMode) {
+                    port.send(sysex);
+                }
                 
                 // Update progress
                 const progress = ((i + 1) / totalChunks) * 100;
                 document.getElementById('progressFill').style.width = progress + '%';
                 
                 // Wait for acknowledgment (simplified - real implementation would wait for MIDI response)
-                await sleep(50);
+                await sleep(testMode ? 10 : 50);
                 
                 if (i % 10 === 0) {
                     updateStatus('info', `Sending firmware... ${Math.round(progress)}% complete`);
                 }
             }
             
-            updateStatus('success', '✅ Firmware uploaded successfully! The device will now reboot.');
+            if (testMode) {
+                updateStatus('success', '🧪 Test mode: Firmware simulation completed successfully! No hardware was modified.');
+            } else {
+                updateStatus('success', '✅ Firmware uploaded successfully! The device will now reboot.');
+            }
         }
         
         // Helper functions
