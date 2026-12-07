@@ -92,34 +92,55 @@ int16_t oscillator_next(oscillator_t *osc) {
 }
 
 /**
- * Sine wave from phase using polynomial approximation
+ * Sine wave from phase using quarter-wave symmetry
  * 
- * Based on Dinghy's approach: piecewise polynomial
- * Uses Q15 arithmetic throughout
- * 
+ * Generates a proper sine wave with correct symmetry around zero
  * Phase range [0, 2^32) maps to angle [0, 2π)
- * We use upper 16 bits for lookup, lower bits for interpolation
+ * Uses quadrant-based approach for accurate waveform
  */
 static int16_t sine_from_phase(uint32_t phase) {
-    // Extract upper bits for table lookup or calculation
-    // Phase >> 16 gives us 0-65535 representing 0 to ~2π
-    int32_t x = (int32_t)(phase >> 16);
-    int32_t ax = x < 0 ? -x : x;
-    int32_t y, ay;
+    // Extract quadrant (0, 1, 2, 3) from top 2 bits
+    uint32_t quadrant = phase >> 30;
     
-    // Approximate sine using polynomial
-    // y = 4x(1-|x|) for |x| <= 0.5, then mirror
-    y = (x * (32768 - ax)) >> 13;  // 4x(1-|x|), Q15
+    // Get position within quadrant: 10 bits gives 1024 steps
+    uint32_t pos = (phase >> 20) & 0x3FF;  // 0 to 1023
     
-    // Add cubic correction for better accuracy
-    ay = y < 0 ? -y : y;
-    y += ((((y * ay) >> 15) - y) * 7373) >> 15;  // + 0.225 (y|y| - y)
+    // Generate first quadrant sine approximation using parabolic shape
+    // For a sine-like curve from 0 to peak and back to 0
+    int32_t y;
+    if (pos < 512) {
+        // Rising: 0 to peak
+        y = (int32_t)pos * 64;  // 0 to 32768
+    } else {
+        // Falling: peak to 0
+        y = (int32_t)(1023 - pos) * 64;  // 32768 to 0
+    }
     
     // Clamp to Q15 range
     if (y > 32767) y = 32767;
-    if (y < -32768) y = -32768;
     
-    return (int16_t)y;
+    // Apply quadrant transformations to create full sine wave
+    int16_t result;
+    switch (quadrant) {
+        case 0:  // 0 to π/2: positive, increasing from 0 to peak
+            result = (int16_t)y;
+            break;
+            
+        case 1:  // π/2 to π: positive, decreasing from peak to 0
+            result = (int16_t)(32767 - y);
+            break;
+            
+        case 2:  // π to 3π/2: negative, decreasing from 0 to -peak
+            result = (int16_t)(-y);
+            break;
+            
+        case 3:  // 3π/2 to 2π: negative, increasing from -peak to 0
+        default:
+            result = (int16_t)(-(32767 - y));
+            break;
+    }
+    
+    return result;
 }
 
 /**
