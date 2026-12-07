@@ -95,6 +95,9 @@ fi
 # Copy BR-DRUM app file
 cp "$PROJECT_ROOT/platforms/fm1/firmware/brdrum_fm1.c" firmware/src/brdrum_fm1.c
 
+# Copy splash bitmap header
+cp "$PROJECT_ROOT/platforms/fm1/firmware/splash_bitmap.h" firmware/src/splash_bitmap.h
+
 # Update build.py to compile brdrum_fm1.c instead of dinghy.c
 if grep -q "brdrum_fm1.c" tools/build.py; then
     echo "build.py already configured for BR-DRUM"

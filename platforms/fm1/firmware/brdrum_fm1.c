@@ -296,13 +296,14 @@ static uint8_t note_to_drum(uint8_t note)
     return DRUM_KICK;                           /* default */
 }
 
-/* Draw the boot/splash screen */
+/* ---- splash screen bitmap (generated from BR-DRUM-240.png) ---- */
+#include "splash_bitmap.h"
+
+/* Draw the boot/splash screen using the provided bitmap */
 static void draw_splash(void)
 {
-    lcd_fill(0, 0, 240, 240, C_BLACK);
-    draw_text_box(0, 80, 240, &FONT_L, "BR-DRUM", C_WHITE, 1);
-    draw_text_box(0, 120, 240, &FONT_S, "v0.1.1", C_WHITE, 1);
-    draw_text_box(0, 150, 240, &FONT_S, "FM-1 Edition", C_WHITE, 1);
+    /* Blit the full-screen bitmap to the LCD */
+    lcd_blit(0, 0, 240, 240, splash_bitmap);
 }
 
 static void app_main(void)
