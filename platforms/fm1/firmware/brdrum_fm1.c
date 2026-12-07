@@ -30,9 +30,24 @@
 #include <stdint.h>
 
 static void app_idle(void);
+static void clock_rt(uint32_t st);
 #define LCD_IDLE app_idle                       /* while the screen's DMA runs: MIDI in (platform.c) */
+#define MIDI_RT_HOOK(st) clock_rt(st)           /* clock and transport as they arrive */
 #define LCD_MIRROR 1                            /* what is painted also goes to FM-1 Mirror */
 #include "platform.c"
+
+/* ---- the kit includes (after platform.c, before app code) ---- */
+
+#include "kit_clock.h"                          /* MIDI clock sync */
+
+static void play(uint32_t note, uint32_t vel);
+static void stop(uint32_t note);
+static void all_off(void);
+#define MIDI_NOTE(on, note, vel) ((on) ? play(note, vel) : stop(note))
+#define MIDI_PANIC() all_off()
+#include "kit_midi.h"                           /* MIDI controllers */
+
+#include "kit_mirror.h"                         /* FM-1 Mirror: the screen on a computer */
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -239,19 +254,6 @@ static void app_audio(int32_t *out, uint32_t n)
     }
 }
 
-/* ---- the kit includes (after platform.c, before app_main) ---- */
-
-#define CLOCK_TICK(tick, ofs) ((void)(tick), (void)(ofs))   /* placeholder: no sequencer yet */
-#define MIDI_RT_HOOK(st) clock_rt(st)           /* clock and transport as they arrive */
-#include "kit_clock.h"
-
-static void play(uint32_t note, uint32_t vel);
-static void stop(uint32_t note);
-static void all_off(void);
-#define MIDI_NOTE(on, note, vel) ((on) ? play(note, vel) : stop(note))
-#define MIDI_PANIC() all_off()
-#include "kit_midi.h"
-
 /* ---- MIDI and panel input (main loop) ---- */
 
 static void app_idle(void)
@@ -294,10 +296,22 @@ static uint8_t note_to_drum(uint8_t note)
     return DRUM_KICK;                           /* default */
 }
 
+/* Draw the boot/splash screen */
+static void draw_splash(void)
+{
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    draw_text_box(0, 80, 240, &FONT_L, "BR-DRUM", C_WHITE, 1);
+    draw_text_box(0, 120, 240, &FONT_S, "v0.1.1", C_WHITE, 1);
+    draw_text_box(0, 150, 240, &FONT_S, "FM-1 Edition", C_WHITE, 1);
+}
+
 static void app_main(void)
 {
     uint32_t prev_keys = 0, k;
     int8_t octave_shift = 0;                   /* -2..+2 octaves */
+    
+    /* Draw splash screen on boot */
+    draw_splash();
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -324,8 +338,34 @@ static void app_main(void)
         /* Buttons */
         uint32_t btn_edges = fm1_input_edges(&rel);
         
-        if (btn_edges & (1u << BTN_OCT_DOWN) && octave_shift > -2) octave_shift--;
-        if (btn_edges & (1u << BTN_OCT_UP) && octave_shift < 2) octave_shift++;
+        if (btn_edges & (1u << BTN_OCT_DOWN) && octave_shift > -2) {
+            octave_shift--;
+            /* Redraw screen with new octave */
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+            draw_text_box(0, 80, 240, &FONT_L, "BR-DRUM", C_WHITE, 1);
+            char buf[32];
+            int len = 0;
+            buf[len++] = 'O'; buf[len++] = 'C'; buf[len++] = 'T'; buf[len++] = ' ';
+            if (octave_shift < 0) { buf[len++] = '-'; }
+            else if (octave_shift > 0) { buf[len++] = '+'; }
+            buf[len++] = '0' + (octave_shift < 0 ? -octave_shift : octave_shift);
+            buf[len] = 0;
+            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
+        }
+        if (btn_edges & (1u << BTN_OCT_UP) && octave_shift < 2) {
+            octave_shift++;
+            /* Redraw screen with new octave */
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+            draw_text_box(0, 80, 240, &FONT_L, "BR-DRUM", C_WHITE, 1);
+            char buf[32];
+            int len = 0;
+            buf[len++] = 'O'; buf[len++] = 'C'; buf[len++] = 'T'; buf[len++] = ' ';
+            if (octave_shift < 0) { buf[len++] = '-'; }
+            else if (octave_shift > 0) { buf[len++] = '+'; }
+            buf[len++] = '0' + (octave_shift < 0 ? -octave_shift : octave_shift);
+            buf[len] = 0;
+            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
+        }
         if (btn_edges & (1u << BTN_PLAY)) {
             /* Placeholder: start/stop sequencer */
             clock_toggle();
@@ -344,38 +384,8 @@ static void app_main(void)
         for (k = 0; k < 27u; k++) {
             fm1_led_key(KEY_LED(k), 0);        /* all off for now */
         }
-        
-        /* Draw the screen (placeholder: just show the app name and octave) */
-        static int8_t last_drawn = -99;
-        if (octave_shift != last_drawn) {
-            last_drawn = octave_shift;
-            lcd_fill(0, 0, 240, 240, C_BLACK);
-            draw_text_box(0, 100, 240, &FONT_L, APP_NAME, C_WHITE, 1);
-            char buf[32];
-            int len = 0;
-            buf[len++] = 'O'; buf[len++] = 'C'; buf[len++] = 'T'; buf[len++] = ' ';
-            if (octave_shift < 0) { buf[len++] = '-'; octave_shift = -octave_shift; }
-            else if (octave_shift > 0) { buf[len++] = '+'; }
-            buf[len++] = '0' + (octave_shift < 0 ? -octave_shift : octave_shift);
-            buf[len] = 0;
-            draw_text_box(0, 140, 240, &FONT_S, buf, C_WHITE, 1);
-        }
     }
 }
-
-/* ---- the kit includes (after platform.c, before app_main) ---- */
-
-#define CLOCK_TICK(tick, ofs) ((void)(tick), (void)(ofs))   /* placeholder: no sequencer yet */
-#include "kit_clock.h"
-
-static void play(uint32_t note, uint32_t vel);
-static void stop(uint32_t note);
-static void all_off(void);
-#define MIDI_NOTE(on, note, vel) ((on) ? play(note, vel) : stop(note))
-#define MIDI_PANIC() all_off()
-#include "kit_midi.h"
-
-#include "kit_mirror.h"                         /* FM-1 Mirror: the screen on a computer */
 
 /* ---- MIDI handlers (called by kit_midi.h) ---- */
 
