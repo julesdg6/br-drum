@@ -46,22 +46,27 @@ async function fetchLatestFirmware() {
     try {
         status.textContent = 'Fetching latest firmware from GitHub releases...';
         
-        const response = await fetch('https://api.github.com/repos/julesdg6/br-drum/releases/latest');
+        // Use GitHub's releases/latest redirect instead of API to avoid rate limits
+        const response = await fetch('https://github.com/julesdg6/br-drum/releases/latest', {
+            method: 'HEAD',
+            redirect: 'follow'
+        });
+        
         if (!response.ok) throw new Error('Failed to fetch release info');
         
-        latestRelease = await response.json();
+        // Extract tag from final URL after redirects
+        const finalUrl = response.url;
+        const tagMatch = finalUrl.match(/\/tag\/([^\/]+)/);
+        if (!tagMatch) throw new Error('Could not determine release version');
         
-        // Find firmware asset (.fwsc)
-        const fwAsset = latestRelease.assets.find(a => a.name.endsWith('.fwsc'));
+        const tagName = tagMatch[1];
         
-        if (!fwAsset) {
-            status.textContent = 'No firmware file found in latest release. Please build and upload firmware first.';
-            return;
-        }
+        // Construct firmware download URL directly
+        const firmwareUrl = `https://github.com/julesdg6/br-drum/releases/download/${tagName}/brdrum.fwsc`;
         
         // Download firmware
-        status.textContent = `Downloading ${fwAsset.name}...`;
-        const fwResponse = await fetch(fwAsset.browser_download_url);
+        status.textContent = `Downloading brdrum.fwsc from ${tagName}...`;
+        const fwResponse = await fetch(firmwareUrl);
         if (!fwResponse.ok) throw new Error('Failed to download firmware');
         
         const arrayBuffer = await fwResponse.arrayBuffer();
@@ -69,11 +74,11 @@ async function fetchLatestFirmware() {
         
         // Update UI
         document.getElementById('firmwareInfo').style.display = 'block';
-        document.getElementById('fw-name').textContent = fwAsset.name;
-        document.getElementById('fw-version').textContent = latestRelease.tag_name;
+        document.getElementById('fw-name').textContent = 'brdrum.fwsc';
+        document.getElementById('fw-version').textContent = tagName;
         document.getElementById('fw-size').textContent = formatBytes(firmwareBytes.length);
         
-        status.textContent = `✅ Firmware ${latestRelease.tag_name} loaded. Starting emulator...`;
+        status.textContent = `✅ Firmware ${tagName} loaded. Starting emulator...`;
         
         // Start emulator with firmware
         startEmulator();
@@ -93,7 +98,7 @@ function startEmulator() {
     const fm1EmuUrl = 'https://joakimeriksson.github.io/fm1-emu/';
     
     status.innerHTML = `
-        <strong>Firmware loaded:</strong> ${latestRelease.tag_name} (${formatBytes(firmwareBytes.length)})<br><br>
+        <strong>Firmware loaded:</strong> ${document.getElementById('fw-version').textContent} (${formatBytes(firmwareBytes.length)})<br><br>
         
         <strong>To test in emulator:</strong><br>
         1. Click the button below to open fm1-emu<br>
