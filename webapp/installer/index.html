@@ -185,12 +185,10 @@
             Ready to install. Connect your FM-1 via USB and click "Scan for Devices".
         </div>
         
-        <div class="file-input-wrapper">
-            <input type="file" id="firmwareFile" accept=".bin,.hex,.fw" />
-            <label for="firmwareFile" class="file-label">
-                📁 Select Firmware File
-            </label>
-            <div id="fileName" class="file-name"></div>
+        <div id="firmwareInfo" class="status info" style="display: none;">
+            <strong>Firmware:</strong> <span id="firmwareName"></span><br>
+            <strong>Version:</strong> <span id="firmwareVersion"></span><br>
+            <strong>Size:</strong> <span id="firmwareSize"></span>
         </div>
         
         <button id="scanBtn" onclick="scanMIDIDevices()">🔍 Scan for FM-1 Devices</button>
@@ -230,6 +228,7 @@
         let selectedPort = null;
         let firmwareData = null;
         let testMode = false;
+        let latestRelease = null;
         
         // Check for WebMIDI support
         if (navigator.requestMIDIAccess) {
@@ -240,14 +239,75 @@
             document.getElementById('installBtn').disabled = true;
         }
         
+        // Fetch latest release on page load
+        async function fetchLatestRelease() {
+            try {
+                updateStatus('info', 'Fetching latest firmware from GitHub releases...');
+                
+                const response = await fetch('https://api.github.com/repos/julesdg6/br-drum/releases/latest');
+                if (!response.ok) throw new Error('Failed to fetch release info');
+                
+                latestRelease = await response.json();
+                
+                // Find firmware asset (.bin, .fw, or .hex)
+                const firmwareAsset = latestRelease.assets.find(a => 
+                    a.name.endsWith('.bin') || 
+                    a.name.endsWith('.fw') || 
+                    a.name.endsWith('.hex')
+                );
+                
+                if (!firmwareAsset) {
+                    updateStatus('error', 'No firmware file found in latest release');
+                    return;
+                }
+                
+                // Download firmware
+                updateStatus('info', `Downloading ${firmwareAsset.name}...`);
+                const fwResponse = await fetch(firmwareAsset.browser_download_url);
+                if (!fwResponse.ok) throw new Error('Failed to download firmware');
+                
+                const arrayBuffer = await fwResponse.arrayBuffer();
+                firmwareData = new Uint8Array(arrayBuffer);
+                
+                // Update UI
+                document.getElementById('firmwareInfo').style.display = 'block';
+                document.getElementById('firmwareName').textContent = firmwareAsset.name;
+                document.getElementById('firmwareVersion').textContent = latestRelease.tag_name;
+                document.getElementById('firmwareSize').textContent = formatBytes(firmwareData.length);
+                
+                updateStatus('success', `✅ Firmware ${latestRelease.tag_name} loaded successfully. Connect your FM-1 and click "Scan for Devices".`);
+                updateInstallButton();
+                
+            } catch (error) {
+                updateStatus('error', `Failed to load firmware: ${error.message}. You may need to download it manually.`);
+            }
+        }
+        
+        // Load firmware on page load
+        fetchLatestRelease();
+        
         function toggleTestMode() {
             testMode = document.getElementById('testMode').checked;
             if (testMode) {
                 updateStatus('info', '🧪 Test mode enabled. Firmware installation will be simulated without hardware.');
                 document.getElementById('scanBtn').textContent = '🧪 Simulate Device Detection';
+                
+                // In test mode, use dummy firmware if none loaded
+                if (!firmwareData) {
+                    firmwareData = new Uint8Array(1024).fill(0xFF); // 1KB dummy data
+                    document.getElementById('firmwareInfo').style.display = 'block';
+                    document.getElementById('firmwareName').textContent = 'test-firmware.bin (simulated)';
+                    document.getElementById('firmwareVersion').textContent = 'v0.0.0-test';
+                    document.getElementById('firmwareSize').textContent = formatBytes(firmwareData.length);
+                }
             } else {
                 updateStatus('info', 'Ready to install. Connect your FM-1 via USB and click "Scan for Devices".');
                 document.getElementById('scanBtn').textContent = '🔍 Scan for FM-1 Devices';
+                
+                // Reload real firmware when disabling test mode
+                if (latestRelease) {
+                    fetchLatestRelease();
+                }
             }
         }
         
