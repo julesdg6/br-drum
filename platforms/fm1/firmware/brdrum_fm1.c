@@ -147,6 +147,8 @@ static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t v, i;
     
+    clock_audio(n);                         /* the transport first: its ticks for this block */
+    
     for (v = 0; v < NV; v++) {
         voice_t *voice = &voices[v];
         
