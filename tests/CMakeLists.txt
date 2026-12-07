@@ -105,6 +105,53 @@ target_link_libraries(test_mixer_effects m)
 
 add_test(NAME mixer_effects_tests COMMAND test_mixer_effects)
 
+# Parameter Metadata tests
+add_executable(test_parameter_metadata test_parameter_metadata.c
+    ${CMAKE_SOURCE_DIR}/core/state/parameter_metadata.c
+)
+
+target_include_directories(test_parameter_metadata PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+    ${CMAKE_SOURCE_DIR}/core/state
+)
+
+target_link_libraries(test_parameter_metadata m)
+
+add_test(NAME parameter_metadata_tests COMMAND test_parameter_metadata)
+
+# Kit Format tests
+add_executable(test_kit_format test_kit_format.c
+    ${CMAKE_SOURCE_DIR}/core/state/kit_format.c
+    ${CMAKE_SOURCE_DIR}/core/state/parameter_metadata.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/pattern.c
+)
+
+target_include_directories(test_kit_format PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+    ${CMAKE_SOURCE_DIR}/core/state
+)
+
+target_link_libraries(test_kit_format m)
+
+add_test(NAME kit_format_tests COMMAND test_kit_format)
+
+# Compatibility Report tests
+add_executable(test_compatibility_report test_compatibility_report.c
+    ${CMAKE_SOURCE_DIR}/core/state/compatibility_report.c
+    ${CMAKE_SOURCE_DIR}/core/state/kit_format.c
+    ${CMAKE_SOURCE_DIR}/core/state/parameter_metadata.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/pattern.c
+)
+
+target_include_directories(test_compatibility_report PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+    ${CMAKE_SOURCE_DIR}/core/state
+)
+
+target_link_libraries(test_compatibility_report m)
+
+add_test(NAME compatibility_report_tests COMMAND test_compatibility_report)
+
 # Smoke test to verify build system works
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/smoke_test.c "
 #include <stdio.h>
