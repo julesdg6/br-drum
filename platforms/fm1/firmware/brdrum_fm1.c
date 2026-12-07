@@ -313,6 +313,9 @@ static void app_main(void)
     uint32_t prev_keys = 0, k;
     int8_t octave_shift = 0;                   /* -2..+2 octaves */
     
+    /* Debug: fill screen with red to verify LCD works */
+    lcd_fill(0, 0, 240, 240, 0xF800);  /* Red in RGB565 */
+    
     /* Draw splash screen on boot */
     draw_splash();
     
