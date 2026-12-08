@@ -57,9 +57,14 @@ static grids_pattern_generator_t grids_gen;     /* Grids state */
 #include "row_sequencer.h"
 static row_sequencer_t row_seq;                 /* Row sequencer state */
 
+/* ---- UI system ---- */
+#include "ui_common.h"
+static ui_state_t ui_state;                     /* UI state machine */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
+#include "ui_common.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -320,6 +325,73 @@ static void draw_splash(void)
     lcd_blit(0, 0, 240, 240, splash_bitmap);
 }
 
+/* Draw UI page based on current state */
+static void draw_ui_page(void)
+{
+    ui_page_t page = ui_get_current_page(&ui_state);
+    
+    switch (page) {
+    case PAGE_BOOT:
+        draw_splash();
+        break;
+        
+    case PAGE_PERFORMANCE:
+        /* Main performance view — drums playing */
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("BR-DRUM", 1, 1);
+        ui_draw_footer("PLAY:START/STOP REC:RECORD");
+        break;
+        
+    case PAGE_KIT_SELECT:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("KIT SELECT", 1, 1);
+        ui_draw_list_item(30, "ACOUSTIC", 1);
+        ui_draw_list_item(50, "DEEP HOUSE", 0);
+        ui_draw_list_item(70, "TECHNO", 0);
+        ui_draw_footer("SEL:SELECT SAVE:OK HOME:BACK");
+        break;
+        
+    case PAGE_DRUM_EDITOR:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("DRUM EDITOR", 1, 1);
+        ui_draw_param(30, "KICK PITCH", 0, -12, 12);
+        ui_draw_param(50, "KICK DECAY", 50, 0, 100);
+        ui_draw_param(70, "KICK TONE", 60, 0, 100);
+        ui_draw_footer("SEL:EDIT SAVE:OK HOME:BACK");
+        break;
+        
+    case PAGE_SEQUENCER:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("SEQUENCER", 1, 1);
+        ui_draw_param(30, "ROW 0 MODE", 2, 0, 4);  /* GRIDS */
+        ui_draw_param(50, "ROW 0 PROB", 64, 0, 127);
+        ui_draw_footer("SEL:ROW SEQ:MODE HOME:BACK");
+        break;
+        
+    case PAGE_FX:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("EFFECTS", 1, 1);
+        ui_draw_slider(30, "REVERB MIX", 30, 0, 100);
+        ui_draw_slider(55, "DELAY TIME", 50, 0, 100);
+        ui_draw_slider(80, "COMP THRESH", -20, -60, 0);
+        ui_draw_footer("SEL:PARAM FX:BYPASS HOME:BACK");
+        break;
+        
+    case PAGE_SETTINGS:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("SETTINGS", 1, 1);
+        ui_draw_param(30, "MIDI CHANNEL", 1, 1, 16);
+        ui_draw_param(50, "CLOCK SYNC", 0, 0, 2);  /* INTERNAL */
+        ui_draw_param(70, "OUTPUT LEVEL", 80, 0, 100);
+        ui_draw_footer("SEL:EDIT SAVE:OK HOME:BACK");
+        break;
+        
+    default:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        break;
+    }
+}
+
 static void app_main(void)
 {
     uint32_t prev_keys = 0, k;
@@ -336,6 +408,9 @@ static void app_main(void)
     
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
+    
+    /* Initialize UI system */
+    ui_init(&ui_state);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -390,6 +465,9 @@ static void app_main(void)
         
         /* Buttons */
         uint32_t btn_edges = fm1_input_edges(&rel);
+        
+        /* Handle UI navigation */
+        ui_handle_input(&ui_state, btn_edges, &rel);
         
         if (btn_edges & (1u << BTN_OCT_DOWN) && octave_shift > -2) {
             octave_shift--;
@@ -482,6 +560,11 @@ static void app_main(void)
         
         /* MIDI in: notes from USB or TRS jack */
         midi_poll(0);
+        
+        /* Draw current UI page (only when not playing drums) */
+        if (ui_get_current_page(&ui_state) != PAGE_PERFORMANCE) {
+            draw_ui_page();
+        }
         
         /* LEDs: light up keys that are sounding (placeholder) */
         for (k = 0; k < 27u; k++) {
