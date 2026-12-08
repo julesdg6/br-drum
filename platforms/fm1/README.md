@@ -117,16 +117,76 @@ FM-1 controls map to drum parameters:
 - ENC_SELECT: Navigate menus
 - ENC_ALGORITHM: Select drum synthesis algorithm
 - ENC_KNOB1-4: Adjust parameters (volume, decay, tone, etc.)
+- **KNOB1/KNOB2: Grids XY position control (in GRIDS mode)**
 - ENC_PRESETS: Select preset/pattern
 
 **Buttons (14 buttons):**
 - BTN_OCT_DOWN/UP: Octave shift
 - BTN_PLAY: Start/stop sequencer
 - BTN_REC: Record pattern
-- BTN_SEQ: Sequencer mode
+- **BTN_SEQ: Cycle through sequencing modes for selected row**
+- **BTN_SEL: Select which drum row to edit**
 - BTN_FX: Effects page
 - BTN_ENV: Envelope controls
 - BTN_LFO: LFO controls
+
+### 5. Multi-Mode Row Sequencer
+
+The FM-1 firmware includes a sophisticated multi-mode row sequencer where each of the 10 drum rows can be set independently to one of five sequencing modes:
+
+#### Sequencing Modes
+
+**RANDOM Mode**
+- Stochastic triggering with configurable probability (0-127)
+- Higher probability = more frequent triggers
+- Accents on high random values (>100)
+- Good for generative/ambient patterns
+
+**EUCLIDEAN Mode**
+- Bjorklund algorithm for even pulse distribution
+- Configurable number of pulses (1-32) across 32 steps
+- Creates musically interesting rhythmic patterns
+- Accents on first pulse of each cycle
+
+**GRIDS Mode**
+- Inspired by Mutable Instruments Grids
+- 5x5 XY map of pattern nodes with bilinear interpolation
+- KNOB1 controls X position, KNOB2 controls Y position
+- Morphs smoothly between different rhythmic patterns
+- 3 parts: BD (bass drum), SD (snare), HH (hi-hat)
+
+**MIDI Mode**
+- External MIDI input passthrough
+- Notes from USB or TRS MIDI trigger drums directly
+- Useful for live performance with external controllers
+
+**TURING Mode**
+- Cellular automaton evolution from seed
+- Generates complex, evolving patterns
+- Configurable seed length (4-16 bits) and mutation rate
+- Pattern evolves over 3 generations for complexity
+
+#### Row Selection
+
+Each drum row can be configured independently:
+- Row 0: KICK (bass drum)
+- Row 1: SNARE
+- Row 2: HH CL (closed hi-hat)
+- Row 3: HH OP (open hi-hat)
+- Row 4: CLAP
+- Row 5: TOM LO (low tom)
+- Row 6: TOM MD (mid tom)
+- Row 7: TOM HI (high tom)
+- Row 8: RIM (rimshot)
+- Row 9: COWB (cowbell)
+
+Use **SEL** button to cycle through rows, **SEQ** button to change the mode for the selected row.
+
+#### Implementation Details
+
+The row sequencer is implemented in `core/sequencer/row_sequencer.c` and uses fixed-point arithmetic only (no float, no malloc). The Grids pattern generator (`core/sequencer/grids.c`) provides the XY map interpolation with bilinear filtering between the 25 pattern nodes.
+
+All sequencing modes share a common 32-step clock at the current BPM (default 120). The sequencer advances one step per eighth note, generating trigger and accent flags for each row based on its mode.
 
 ### 4. Engine Initialization
 
