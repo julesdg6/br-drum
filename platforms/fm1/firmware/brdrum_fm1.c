@@ -50,12 +50,16 @@ static void all_off(void);
 #include "kit_mirror.h"                         /* FM-1 Mirror: the screen on a computer */
 
 /* ---- Grids pattern generator ---- */
-#include "../../../core/sequencer/grids.h"
+#include "grids.h"
 static grids_pattern_generator_t grids_gen;     /* Grids state */
 
 /* ---- Row sequencer (multi-mode) ---- */
-#include "../../../core/sequencer/row_sequencer.h"
+#include "row_sequencer.h"
 static row_sequencer_t row_seq;                 /* Row sequencer state */
+
+/* Include implementations directly (build system only compiles one .c file) */
+#include "grids.c"
+#include "row_sequencer.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 

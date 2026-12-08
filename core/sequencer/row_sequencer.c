@@ -9,7 +9,6 @@
  */
 
 #include "row_sequencer.h"
-#include <string.h>
 
 /* Simple LFSR for deterministic randomness */
 static uint32_t row_seq_prng_next(uint32_t* state)
@@ -24,7 +23,10 @@ void row_seq_init(row_sequencer_t* seq, grids_pattern_generator_t* grids)
 {
     uint8_t i;
     
-    memset(seq, 0, sizeof(*seq));
+    /* Clear state manually (no string.h in embedded) */
+    for (i = 0; i < sizeof(row_sequencer_t); i++) {
+        ((uint8_t*)seq)[i] = 0;
+    }
     
     seq->grids = grids;
     seq->bpm = 120;
@@ -169,27 +171,30 @@ void row_seq_generate_turing(turing_config_t* config)
     
     /* Evolve the pattern a few times to create more complex rhythms */
     for (uint8_t gen = 0; gen < 3; gen++) {
-        uint8_t new_pattern[ROW_SEQ_MAX_STEPS];
+    uint8_t new_pattern[ROW_SEQ_MAX_STEPS];
         
-        for (i = 0; i < ROW_SEQ_MAX_STEPS; i++) {
-            /* Simple cellular automaton rule: count neighbors */
-            uint8_t left = config->pattern[(i - 1 + ROW_SEQ_MAX_STEPS) % ROW_SEQ_MAX_STEPS];
-            uint8_t center = config->pattern[i];
-            uint8_t right = config->pattern[(i + 1) % ROW_SEQ_MAX_STEPS];
-            uint8_t sum = left + center + right;
+    for (i = 0; i < ROW_SEQ_MAX_STEPS; i++) {
+        /* Simple cellular automaton rule: count neighbors */
+        uint8_t left = config->pattern[(i - 1 + ROW_SEQ_MAX_STEPS) % ROW_SEQ_MAX_STEPS];
+        uint8_t center = config->pattern[i];
+        uint8_t right = config->pattern[(i + 1) % ROW_SEQ_MAX_STEPS];
+        uint8_t sum = left + center + right;
             
-            /* Rule: if sum is 1 or 2, keep; if 0 or 3, flip with mutation probability */
-            if (sum == 1 || sum == 2) {
-                new_pattern[i] = center;
-            } else {
-                uint32_t rand_val = row_seq_prng_next(&seed) & 0x7F;
-                new_pattern[i] = (rand_val < config->mutation_rate) ? (1 - center) : center;
-            }
+        /* Rule: if sum is 1 or 2, keep; if 0 or 3, flip with mutation probability */
+        if (sum == 1 || sum == 2) {
+            new_pattern[i] = center;
+        } else {
+            uint32_t rand_val = row_seq_prng_next(&seed) & 0x7F;
+            new_pattern[i] = (rand_val < config->mutation_rate) ? (1 - center) : center;
         }
-        
-        memcpy(config->pattern, new_pattern, ROW_SEQ_MAX_STEPS);
     }
-}
+        
+    /* Copy back manually (no memcpy in embedded) */
+    for (i = 0; i < ROW_SEQ_MAX_STEPS; i++) {
+        config->pattern[i] = new_pattern[i];
+    }
+    }
+    }
 
 void row_seq_tick(row_sequencer_t* seq, uint32_t num_samples)
 {
