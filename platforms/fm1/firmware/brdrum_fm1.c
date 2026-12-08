@@ -65,11 +65,15 @@ static ui_state_t ui_state;                     /* UI state machine */
 #include "ui_kit_select.h"
 static kit_select_state_t kit_select_state;    /* Kit selection page state */
 
+#include "ui_drum_editor.h"
+static drum_editor_state_t drum_editor_state;  /* Drum editor page state */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
 #include "ui_common.c"
 #include "ui_kit_select.c"
+#include "ui_drum_editor.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -352,12 +356,7 @@ static void draw_ui_page(void)
         break;
         
     case PAGE_DRUM_EDITOR:
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        ui_draw_header("DRUM EDITOR", 1, 1);
-        ui_draw_param(30, "KICK PITCH", 0, -12, 12);
-        ui_draw_param(50, "KICK DECAY", 50, 0, 100);
-        ui_draw_param(70, "KICK TONE", 60, 0, 100);
-        ui_draw_footer("SEL:EDIT SAVE:OK HOME:BACK");
+        drum_editor_draw(&drum_editor_state);
         break;
         
     case PAGE_SEQUENCER:
@@ -414,6 +413,7 @@ static void app_main(void)
     
     /* Initialize UI pages */
     kit_select_init(&kit_select_state);
+    drum_editor_init(&drum_editor_state);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -548,6 +548,9 @@ static void app_main(void)
             /* If on kit select page, use knob for scrolling */
             if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
                 kit_select_handle_input(&kit_select_state, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+                /* Drum editor: knob 1 selects drum */
+                drum_editor_handle_input(&drum_editor_state, 0, e, 0, 0);
             } else {
                 /* Otherwise, control Grids X position */
                 int8_t x = grids_gen.x;
@@ -560,11 +563,23 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            int8_t y = grids_gen.y;
-            y += (e > 0) ? 2 : -2;
-            if (y < 0) y = 0;
-            if (y > 127) y = 127;
-            grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
+            /* If on drum editor page, use knob for parameter selection */
+            if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+                drum_editor_handle_input(&drum_editor_state, 0, 0, e, 0);
+            } else {
+                /* Otherwise, control Grids Y position */
+                int8_t y = grids_gen.y;
+                y += (e > 0) ? 2 : -2;
+                if (y < 0) y = 0;
+                if (y > 127) y = 127;
+                grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
+            }
+        }
+        
+        e = fm1_enc_take(ENC_KNOB3);
+        if (e != 0 && ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+            /* Drum editor: knob 3 adjusts parameter value */
+            drum_editor_handle_input(&drum_editor_state, 0, 0, 0, e);
         }
         
         /* MIDI in: notes from USB or TRS jack */
