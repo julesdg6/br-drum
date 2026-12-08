@@ -49,6 +49,14 @@ static void all_off(void);
 
 #include "kit_mirror.h"                         /* FM-1 Mirror: the screen on a computer */
 
+/* ---- Grids pattern generator ---- */
+#include "../../../core/sequencer/grids.h"
+static grids_pattern_generator_t grids_gen;     /* Grids state */
+
+/* ---- Row sequencer (multi-mode) ---- */
+#include "../../../core/sequencer/row_sequencer.h"
+static row_sequencer_t row_seq;                 /* Row sequencer state */
+
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
 #define NV 8u                                   /* voices (one per drum type, polyphony 1 each) */
@@ -312,9 +320,18 @@ static void app_main(void)
 {
     uint32_t prev_keys = 0, k;
     int8_t octave_shift = 0;                   /* -2..+2 octaves */
+    uint32_t step_counter = 0;                /* For timing Grids steps */
+    uint32_t samples_per_step = 0;            /* Cached: samples per step at current BPM */
+    int bpm = 120;                            /* Default tempo */
     
     /* Draw splash screen on boot */
     draw_splash();
+    
+    /* Initialize Grids pattern generator */
+    grids_init(&grids_gen);
+    
+    /* Initialize row sequencer */
+    row_seq_init(&row_seq, &grids_gen);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -322,6 +339,35 @@ static void app_main(void)
         
         platform_poll();                       /* watchdog, USB, MASTER knob */
         clock_poll();                         /* MIDI clock sync */
+        
+        /* Calculate samples per step: (60 / bpm) * sample_rate / 8 (eighth notes) */
+        if (samples_per_step == 0) {
+            samples_per_step = (44100 * 60) / (bpm * 8);
+        }
+        
+        /* Advance row sequencer (handles all modes: random, euclidean, grids, midi) */
+        row_seq_tick(&row_seq, 64);  /* Process 64 samples per loop iteration */
+        
+        /* Trigger drums based on row sequencer output */
+        for (k = 0; k < 10u; k++) {
+            if (row_seq_get_trigger(&row_seq, k)) {
+                uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
+                
+                /* Map row index to drum type */
+                switch (k) {
+                case 0: play_drum(DRUM_KICK, velocity); break;
+                case 1: play_drum(DRUM_SNARE, velocity); break;
+                case 2: play_drum(DRUM_HAT_CLOSED, velocity); break;
+                case 3: play_drum(DRUM_HAT_OPEN, velocity); break;
+                case 4: play_drum(DRUM_CLAP, velocity); break;
+                case 5: play_drum(DRUM_TOM_LOW, velocity); break;
+                case 6: play_drum(DRUM_TOM_MID, velocity); break;
+                case 7: play_drum(DRUM_TOM_HIGH, velocity); break;
+                case 8: play_drum(DRUM_RIM, velocity); break;
+                case 9: play_drum(DRUM_COWBELL, velocity); break;
+                }
+            }
+        }
         
         /* Panel keys: F3..G5 (bit 0..26) trigger drums */
         keys = fm1_in.notes;
@@ -369,15 +415,65 @@ static void app_main(void)
             buf[len] = 0;
             draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
         }
+        
+        /* SEQ button: cycle through modes for selected row */
+        static uint8_t selected_row = 0;  /* Currently selected row (0-9) */
+        if (btn_edges & (1u << BTN_SEQ)) {
+            row_mode_t current_mode = row_seq_get_mode(&row_seq, selected_row);
+            row_mode_t next_mode = (current_mode + 1) % ROW_MODE_COUNT;
+            row_seq_set_mode(&row_seq, selected_row, next_mode);
+            
+            /* Show mode on screen */
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+            draw_text_box(0, 60, 240, &FONT_L, "ROW MODE", C_WHITE, 1);
+            char buf[32];
+            int len = 0;
+            const char* mode_names[] = {"RANDOM", "EUCLID", "GRIDS", "MIDI", "TURING"};
+            const char* name = mode_names[next_mode];
+            while (*name && len < 31) { buf[len++] = *name++; }
+            buf[len] = 0;
+            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
+        }
+        
+        /* SEL button: select next row */
+        if (btn_edges & (1u << BTN_SEL)) {
+            selected_row = (selected_row + 1) % 10;
+            
+            /* Show selected row on screen */
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+            draw_text_box(0, 60, 240, &FONT_L, "SELECT ROW", C_WHITE, 1);
+            char buf[32];
+            int len = 0;
+            const char* row_names[] = {"KICK", "SNARE", "HH CL", "HH OP", "CLAP", 
+                                       "TOM LO", "TOM MD", "TOM HI", "RIM", "COWB"};
+            const char* name = row_names[selected_row];
+            while (*name && len < 31) { buf[len++] = *name++; }
+            buf[len] = 0;
+            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
+        }
+        
         if (btn_edges & (1u << BTN_PLAY)) {
             /* Placeholder: start/stop sequencer */
             clock_toggle();
         }
         
-        /* Encoders (GLOBAL page placeholder) */
+        /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            /* Adjust a parameter (placeholder) */
+            int8_t x = grids_gen.x;
+            x += (e > 0) ? 2 : -2;
+            if (x < 0) x = 0;
+            if (x > 127) x = 127;
+            grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+        }
+        
+        e = fm1_enc_take(ENC_KNOB2);
+        if (e != 0) {
+            int8_t y = grids_gen.y;
+            y += (e > 0) ? 2 : -2;
+            if (y < 0) y = 0;
+            if (y > 127) y = 127;
+            grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
         }
         
         /* MIDI in: notes from USB or TRS jack */
