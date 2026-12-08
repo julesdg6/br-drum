@@ -74,6 +74,9 @@ static sequencer_state_t sequencer_state;      /* Sequencer configuration page s
 #include "ui_fx.h"
 static fx_state_t fx_state;                    /* Effects and sidechain page state */
 
+#include "ui_settings.h"
+static settings_state_t settings_state;        /* Settings page state */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
@@ -82,6 +85,7 @@ static fx_state_t fx_state;                    /* Effects and sidechain page sta
 #include "ui_drum_editor.c"
 #include "ui_sequencer.c"
 #include "ui_fx.c"
+#include "ui_settings.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -376,12 +380,7 @@ static void draw_ui_page(void)
         break;
         
     case PAGE_SETTINGS:
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        ui_draw_header("SETTINGS", 1, 1);
-        ui_draw_param(30, "MIDI CHANNEL", 1, 1, 16);
-        ui_draw_param(50, "CLOCK SYNC", 0, 0, 2);  /* INTERNAL */
-        ui_draw_param(70, "OUTPUT LEVEL", 80, 0, 100);
-        ui_draw_footer("SEL:EDIT SAVE:OK HOME:BACK");
+        settings_draw(&settings_state);
         break;
         
     default:
@@ -415,6 +414,7 @@ static void app_main(void)
     drum_editor_init(&drum_editor_state);
     sequencer_init(&sequencer_state);
     fx_init(&fx_state);
+    settings_init(&settings_state);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -558,6 +558,9 @@ static void app_main(void)
             } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
                 /* FX: knob 1 selects effect */
                 fx_handle_input(&fx_state, 0, e, 0, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
+                /* Settings: knob 1 selects parameter */
+                settings_handle_input(&settings_state, 0, e, 0, 0);
             } else {
                 /* Otherwise, control Grids X position */
                 int8_t x = grids_gen.x;
@@ -570,7 +573,7 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            /* If on drum editor, sequencer, or FX page, use knob for parameter/mode selection */
+            /* If on drum editor, sequencer, FX, or settings page, use knob for parameter/mode selection */
             if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, e, 0);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
@@ -579,6 +582,9 @@ static void app_main(void)
             } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
                 /* FX: knob 2 selects parameter within effect */
                 fx_handle_input(&fx_state, 0, 0, e, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
+                /* Settings: knob 2 cycles through enum values */
+                settings_handle_input(&settings_state, 0, 0, e, 0);
             } else {
                 /* Otherwise, control Grids Y position */
                 int8_t y = grids_gen.y;
@@ -591,7 +597,7 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB3);
         if (e != 0) {
-            /* Drum editor, sequencer, or FX: knob 3 adjusts parameter value */
+            /* Drum editor, sequencer, FX, or settings: knob 3 adjusts parameter value */
             if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, 0, e);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
@@ -600,6 +606,9 @@ static void app_main(void)
             } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
                 /* FX: knob 3 adjusts parameter value */
                 fx_handle_input(&fx_state, 0, 0, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
+                /* Settings: knob 3 adjusts numeric parameter value */
+                settings_handle_input(&settings_state, 0, 0, 0, e);
             }
         }
         
