@@ -61,10 +61,15 @@ static row_sequencer_t row_seq;                 /* Row sequencer state */
 #include "ui_common.h"
 static ui_state_t ui_state;                     /* UI state machine */
 
+/* ---- UI pages ---- */
+#include "ui_kit_select.h"
+static kit_select_state_t kit_select_state;    /* Kit selection page state */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
 #include "ui_common.c"
+#include "ui_kit_select.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -343,12 +348,7 @@ static void draw_ui_page(void)
         break;
         
     case PAGE_KIT_SELECT:
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        ui_draw_header("KIT SELECT", 1, 1);
-        ui_draw_list_item(30, "ACOUSTIC", 1);
-        ui_draw_list_item(50, "DEEP HOUSE", 0);
-        ui_draw_list_item(70, "TECHNO", 0);
-        ui_draw_footer("SEL:SELECT SAVE:OK HOME:BACK");
+        kit_select_draw(&kit_select_state);
         break;
         
     case PAGE_DRUM_EDITOR:
@@ -411,6 +411,9 @@ static void app_main(void)
     
     /* Initialize UI system */
     ui_init(&ui_state);
+    
+    /* Initialize UI pages */
+    kit_select_init(&kit_select_state);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -542,11 +545,17 @@ static void app_main(void)
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            int8_t x = grids_gen.x;
-            x += (e > 0) ? 2 : -2;
-            if (x < 0) x = 0;
-            if (x > 127) x = 127;
-            grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+            /* If on kit select page, use knob for scrolling */
+            if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
+                kit_select_handle_input(&kit_select_state, 0, e);
+            } else {
+                /* Otherwise, control Grids X position */
+                int8_t x = grids_gen.x;
+                x += (e > 0) ? 2 : -2;
+                if (x < 0) x = 0;
+                if (x > 127) x = 127;
+                grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+            }
         }
         
         e = fm1_enc_take(ENC_KNOB2);
