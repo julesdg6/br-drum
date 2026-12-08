@@ -71,6 +71,9 @@ static drum_editor_state_t drum_editor_state;  /* Drum editor page state */
 #include "ui_sequencer.h"
 static sequencer_state_t sequencer_state;      /* Sequencer configuration page state */
 
+#include "ui_fx.h"
+static fx_state_t fx_state;                    /* Effects and sidechain page state */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
@@ -78,6 +81,7 @@ static sequencer_state_t sequencer_state;      /* Sequencer configuration page s
 #include "ui_kit_select.c"
 #include "ui_drum_editor.c"
 #include "ui_sequencer.c"
+#include "ui_fx.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -368,12 +372,7 @@ static void draw_ui_page(void)
         break;
         
     case PAGE_FX:
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        ui_draw_header("EFFECTS", 1, 1);
-        ui_draw_slider(30, "REVERB MIX", 30, 0, 100);
-        ui_draw_slider(55, "DELAY TIME", 50, 0, 100);
-        ui_draw_slider(80, "COMP THRESH", -20, -60, 0);
-        ui_draw_footer("SEL:PARAM FX:BYPASS HOME:BACK");
+        fx_draw(&fx_state);
         break;
         
     case PAGE_SETTINGS:
@@ -415,6 +414,7 @@ static void app_main(void)
     kit_select_init(&kit_select_state);
     drum_editor_init(&drum_editor_state);
     sequencer_init(&sequencer_state);
+    fx_init(&fx_state);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -555,6 +555,9 @@ static void app_main(void)
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
                 /* Sequencer: knob 1 selects row */
                 sequencer_handle_input(&sequencer_state, 0, e, 0, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
+                /* FX: knob 1 selects effect */
+                fx_handle_input(&fx_state, 0, e, 0, 0);
             } else {
                 /* Otherwise, control Grids X position */
                 int8_t x = grids_gen.x;
@@ -567,12 +570,15 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            /* If on drum editor or sequencer page, use knob for parameter/mode selection */
+            /* If on drum editor, sequencer, or FX page, use knob for parameter/mode selection */
             if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, e, 0);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
                 /* Sequencer: knob 2 cycles through modes */
                 sequencer_handle_input(&sequencer_state, 0, 0, e, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
+                /* FX: knob 2 selects parameter within effect */
+                fx_handle_input(&fx_state, 0, 0, e, 0);
             } else {
                 /* Otherwise, control Grids Y position */
                 int8_t y = grids_gen.y;
@@ -585,12 +591,15 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB3);
         if (e != 0) {
-            /* Drum editor or sequencer: knob 3 adjusts parameter value */
+            /* Drum editor, sequencer, or FX: knob 3 adjusts parameter value */
             if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, 0, e);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
                 /* Sequencer: knob 3 adjusts mode-specific parameter */
                 sequencer_handle_input(&sequencer_state, 0, 0, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
+                /* FX: knob 3 adjusts parameter value */
+                fx_handle_input(&fx_state, 0, 0, 0, e);
             }
         }
         
