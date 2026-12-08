@@ -30,13 +30,19 @@ The emulator runs the actual FM-1 firmware unchanged, so you can test without ha
 const status = document.getElementById('status');
 const FIRMWARE_VERSION = 'v0.1.1';
 
-// Load firmware via fm1-emu's ?package= parameter (same-origin, no CORS issues)
+// Load firmware via fm1-emu's ?package= parameter
 function initEmulator() {
     try {
         status.textContent = 'Starting emulator with BR-DRUM firmware...';
         
-        // Build URL to fm1-emu with our firmware package
-        const fwscUrl = new URL('brdrum.fwsc', window.location.href).href;
+        // Use raw GitHub URL for the firmware file (works from GitHub Pages)
+        const repoOwner = 'julesdg6';
+        const repoName = 'br-drum';
+        const branch = 'master';  // or 'main' depending on your default branch
+        const fwscPath = 'webapp/emulator/brdrum.fwsc';
+        
+        // Build raw GitHub URL
+        const fwscUrl = `https://raw.githubusercontent.com/${repoOwner}/${repoName}/${branch}/${fwscPath}`;
         const emuUrl = `https://joakimeriksson.github.io/fm1-emu/?package=${encodeURIComponent(fwscUrl)}&name=BR-DRUM&embed=1`;
         
         // Show success message with emulator link
