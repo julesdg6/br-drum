@@ -43,7 +43,7 @@ function initEmulator() {
         
         // Build raw GitHub URL
         const fwscUrl = `https://raw.githubusercontent.com/${repoOwner}/${repoName}/${branch}/${fwscPath}`;
-        const emuUrl = `https://joakimeriksson.github.io/fm1-emu/?package=${encodeURIComponent(fwscUrl)}&name=BR-DRUM&embed=1&jit=0`;
+        const emuUrl = `https://joakimeriksson.github.io/fm1-emu/?package=${encodeURIComponent(fwscUrl)}&name=BR-DRUM&embed=1`;
         
         // Show success message with emulator link
         status.innerHTML = `
