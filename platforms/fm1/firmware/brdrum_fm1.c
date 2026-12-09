@@ -535,12 +535,41 @@ static void draw_ui_page(void)
         draw_splash();
         break;
         
-    case PAGE_PERFORMANCE:
-        /* Main performance view — drums playing */
+    case PAGE_PERFORMANCE: {
+        /* Main performance view — show current step and kit info */
         lcd_fill(0, 0, 240, 240, C_BLACK);
         ui_draw_header("BR-DRUM", 1, 1);
+        
+        /* Draw current kit name */
+        char buf[64];
+        int len = 0;
+        const char* kit_names[] = {"ACOUSTIC", "DEEP HOUSE", "TIGHT", "BRIGHT", "DUST", "808", "909", "606"};
+        int kit_idx = current_kit % 8;  /* Simple mapping for now */
+        draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 10, 240 - (2 * UI_MARGIN_X), &FONT_L, 
+                      (char*)kit_names[kit_idx], C_HI, 1);
+        
+        /* Draw simple step indicator (16 steps as dots) */
+        int step_y = 100;
+        int step_spacing = 14;
+        int start_x = (240 - (16 * step_spacing)) / 2;
+        
+        for (int s = 0; s < 16; s++) {
+            int dot_x = start_x + s * step_spacing;
+            uint16_t color = (s == row_seq_get_step(&row_seq)) ? C_AMB : C_DIM;
+            lcd_fill(dot_x, step_y, 8, 8, color);
+        }
+        
+        /* Draw transport status */
+        len = 0;
+        buf[len++] = 'S'; buf[len++] = 'T'; buf[len++] = 'E'; buf[len++] = 'P'; 
+        buf[len++] = ':'; buf[len++] = ' '; buf[len++] = '0' + ((row_seq_get_step(&row_seq) / 10) % 10);
+        buf[len++] = '0' + (row_seq_get_step(&row_seq) % 10);
+        buf[len] = 0;
+        draw_text_box(UI_MARGIN_X, step_y + 20, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_GRAY, 1);
+        
         ui_draw_footer("PLAY:START/STOP REC:RECORD");
         break;
+    }
         
     case PAGE_KIT_SELECT:
         kit_select_draw(&kit_select_state);
