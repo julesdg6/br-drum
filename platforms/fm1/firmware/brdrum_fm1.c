@@ -129,10 +129,11 @@ static int32_t noise_next(void)
     /* 16-bit LFSR: taps at 16, 14, 13, 11 (polynomial x^16 + x^14 + x^13 + x^11 + 1) */
     uint32_t bit = ((noise_reg >> 0) ^ (noise_reg >> 2) ^ (noise_reg >> 3) ^ (noise_reg >> 5)) & 1u;
     noise_reg = (noise_reg >> 1) | (bit << 15);
-    return (int32_t)((int16_t)noise_reg);      /* -32768..32767, Q15 */
+    /* Scale to ~50% to leave headroom */
+    return ((int32_t)((int16_t)noise_reg)) >> 1;
 }
 
-/* Sine wave from phase: a quarter-wave lookup would be faster, but this parabola is good enough for drums */
+/* Sine wave from phase */
 static int32_t sine(uint32_t ph)
 {
     int32_t x = (int32_t)ph >> 16;             /* -32768..32767 */
@@ -140,7 +141,8 @@ static int32_t sine(uint32_t ph)
     int32_t y = (x * (32768 - ax)) >> 13;      /* 4x(1-|x|), Q15 */
     int32_t ay = y < 0 ? -y : y;
     y += ((((y * ay) >> 15) - y) * 7373) >> 15;/* + 0.225 (y|y| - y), a refinement */
-    return y > 32767 ? 32767 : y < -32767 ? -32767 : y;
+    /* Scale to ~50% to leave headroom for voice stacking */
+    return (y >> 1);
 }
 
 /* Triangle wave from phase */
@@ -151,13 +153,15 @@ static int32_t triangle(uint32_t ph)
     if (p < 1024) y = (int32_t)p * 32 - 32768;
     else if (p < 3072) y = 32767 - ((int32_t)(p - 1024) * 32);
     else y = (int32_t)(p - 3072) * 32 - 32768;
-    return y;
+    /* Scale to ~50% */
+    return (y >> 1);
 }
 
 /* Square wave from phase */
 static int32_t square(uint32_t ph)
 {
-    return (ph >> 31) ? 32767 : -32768;
+    /* Scale to ~50% */
+    return (ph >> 31) ? 16383 : -16384;
 }
 
 /* Envelope: a simple ADSR-ish shape, fixed-point counters */
@@ -314,9 +318,18 @@ static void app_audio(int32_t *out, uint32_t n)
             /* Apply velocity */
             sample = (sample * voice->velocity) >> 7;
             
-            /* Add to output (L and R, mono for now) */
-            out[2u * i] += sample;                 /* L */
-            out[2u * i + 1u] += sample;            /* R */
+            /* Add to output (L and R, mono for now) with hard clip protection */
+            int32_t mixed_l = out[2u * i] + sample;
+            int32_t mixed_r = out[2u * i + 1u] + sample;
+            
+            /* Hard clip at ±32767 to prevent wrap-around distortion */
+            if (mixed_l > 32767) mixed_l = 32767;
+            else if (mixed_l < -32768) mixed_l = -32768;
+            if (mixed_r > 32767) mixed_r = 32767;
+            else if (mixed_r < -32768) mixed_r = -32768;
+            
+            out[2u * i] = mixed_l;                 /* L */
+            out[2u * i + 1u] = mixed_r;            /* R */
             
             voice->env_phase++;
             
