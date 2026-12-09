@@ -87,6 +87,16 @@ static settings_state_t settings_state;        /* Settings page state */
 #include "ui_fx.c"
 #include "ui_settings.c"
 
+/* ---- Embedded acoustic drum samples (for ACOUSTIC kit) ---- */
+#include "samples_acoustic.h"
+#include "samples_acoustic.c"  /* The actual sample data arrays */
+
+/* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
+static uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
+
+#define KIT_ACOUSTIC 0
+#define KIT_SYNTHESIS_START 1  /* All kits >= 1 use synthesis for now */
+
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
 static void play_drum(uint8_t type, uint8_t velocity);  /* forward declaration for app_audio */
@@ -112,11 +122,16 @@ enum {
 typedef struct {
     volatile uint32_t trigger;                 /* set by main loop when a note comes in */
     volatile uint8_t velocity;                 /* 0..127 */
-    uint32_t phase;                            /* oscillator phase accumulator */
+    uint32_t phase;                            /* oscillator phase accumulator (for synthesis) */
     uint32_t env_phase;                        /* envelope counter */
     int32_t amp;                               /* current amplitude (Q15) */
     uint8_t active;                            /* voice is sounding */
     uint8_t type;                              /* which drum */
+    
+    /* Sample playback fields (for ACOUSTIC kit) */
+    const int16_t* sample_data;                /* pointer to embedded sample array, NULL for synthesis */
+    uint32_t sample_len;                       /* length of sample in frames */
+    uint32_t sample_pos;                       /* current position in sample */
 } voice_t;
 
 static voice_t voices[NV];                     /* static allocation, zeroed at boot */
@@ -246,8 +261,20 @@ static void app_audio(int32_t *out, uint32_t n)
             int32_t sample = 0;
             uint32_t freq_inc;
             
-            /* Frequency and envelope depend on drum type */
-            switch (voice->type) {
+            /* Check if this voice should play a sample (ACOUSTIC kit) */
+            if (voice->sample_data != 0 && voice->sample_pos < voice->sample_len) {
+                /* Play from embedded sample array */
+                sample = voice->sample_data[voice->sample_pos];
+                voice->sample_pos++;
+                
+                /* Stop when sample ends */
+                if (voice->sample_pos >= voice->sample_len) {
+                    voice->active = 0;
+                    break;
+                }
+            } else {
+                /* Synthesis path: frequency and envelope depend on drum type */
+                switch (voice->type) {
             case DRUM_KICK:
                 /* Sine sweep: 150 Hz down to 50 Hz over 100 ms */
                 freq_inc = 150u * 4294967296u / FS_LOCAL;
@@ -302,6 +329,7 @@ static void app_audio(int32_t *out, uint32_t n)
             default:
                 sample = 0;
                 break;
+            } /* end else (synthesis path) */
             }
             
             /* Apply envelope */
@@ -358,6 +386,35 @@ static void play_drum(uint8_t type, uint8_t velocity)
         if (voices[v].type == type && !voices[v].active) {
             voices[v].trigger = 1;
             voices[v].velocity = velocity;
+            
+            /* Set up sample playback for ACOUSTIC kit */
+            if (current_kit == KIT_ACOUSTIC) {
+                switch (type) {
+                    case DRUM_KICK:
+                        voices[v].sample_data = SAMPLE_KICK;
+                        voices[v].sample_len = SAMPLE_KICK_LEN;
+                        break;
+                    case DRUM_SNARE:
+                        voices[v].sample_data = SAMPLE_SNARE;
+                        voices[v].sample_len = SAMPLE_SNARE_LEN;
+                        break;
+                    case DRUM_HAT_CLOSED:
+                        voices[v].sample_data = SAMPLE_HIHAT_CLOSED;
+                        voices[v].sample_len = SAMPLE_HIHAT_CLOSED_LEN;
+                        break;
+                    default:
+                        /* Other drums use synthesis even in ACOUSTIC kit */
+                        voices[v].sample_data = 0;
+                        voices[v].sample_len = 0;
+                        break;
+                }
+                voices[v].sample_pos = 0;
+            } else {
+                /* Synthesis kits: no sample data */
+                voices[v].sample_data = 0;
+                voices[v].sample_len = 0;
+            }
+            
             return;
         }
     }
@@ -366,6 +423,32 @@ static void play_drum(uint8_t type, uint8_t velocity)
     voices[0].type = type;
     voices[0].trigger = 1;
     voices[0].velocity = velocity;
+    
+    /* Set up sample playback for ACOUSTIC kit */
+    if (current_kit == KIT_ACOUSTIC) {
+        switch (type) {
+            case DRUM_KICK:
+                voices[0].sample_data = SAMPLE_KICK;
+                voices[0].sample_len = SAMPLE_KICK_LEN;
+                break;
+            case DRUM_SNARE:
+                voices[0].sample_data = SAMPLE_SNARE;
+                voices[0].sample_len = SAMPLE_SNARE_LEN;
+                break;
+            case DRUM_HAT_CLOSED:
+                voices[0].sample_data = SAMPLE_HIHAT_CLOSED;
+                voices[0].sample_len = SAMPLE_HIHAT_CLOSED_LEN;
+                break;
+            default:
+                voices[0].sample_data = 0;
+                voices[0].sample_len = 0;
+                break;
+        }
+        voices[0].sample_pos = 0;
+    } else {
+        voices[0].sample_data = 0;
+        voices[0].sample_len = 0;
+    }
 }
 
 /* Map GM drum notes (35..61) to our drum types */
