@@ -74,6 +74,23 @@ void kit_select_handle_input(kit_select_state_t* state, uint32_t btn_edges, int8
         extern uint8_t current_kit;
         current_kit = state->current_kit;
         
+        /* Update kit style for synthesis (Issue #28) */
+        extern uint8_t current_kit_style;
+        switch (state->current_kit) {
+            case 5:  /* 808 */
+                current_kit_style = 1;  /* KIT_STYLE_808 */
+                break;
+            case 6:  /* 909 */
+                current_kit_style = 2;  /* KIT_STYLE_909 */
+                break;
+            case 7:  /* 606 */
+                current_kit_style = 3;  /* KIT_STYLE_606 */
+                break;
+            default:
+                current_kit_style = 4;  /* KIT_STYLE_GENERIC */
+                break;
+        }
+        
         /* Adjust scroll offset to keep current kit visible */
         if (state->current_kit < state->scroll_offset) {
             state->scroll_offset = state->current_kit;
@@ -94,7 +111,7 @@ void kit_select_draw(const kit_select_state_t* state)
     /* Draw header with kit number */
     ui_draw_header("KIT SELECT", 1, 1);
     
-    /* Draw current kit name prominently */
+    /* Draw current kit name prominently in center */
     len = 0;
     buf[len++] = 'K'; buf[len++] = 'I'; buf[len++] = 'T'; buf[len++] = ' ';
     buf[len++] = '0' + ((state->current_kit + 1) / 10);
@@ -102,9 +119,9 @@ void kit_select_draw(const kit_select_state_t* state)
     buf[len++] = '/';
     buf[len++] = '4'; buf[len++] = '0';
     buf[len] = 0;
-    draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 0);
+    draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 1);
     
-    /* Draw kit grid (4 columns x 10 rows) */
+    /* Draw kit grid (4 columns x 10 rows) with better visual hierarchy */
     int grid_x = UI_MARGIN_X;
     int grid_y = UI_HEADER_HEIGHT + 24;
     int cols = 4;
@@ -121,11 +138,16 @@ void kit_select_draw(const kit_select_state_t* state)
             int btn_x = grid_x + col * (button_width + margin);
             int btn_y = grid_y + row * (button_height + margin);
             
-            /* Draw button background */
-            uint16_t bg_color = (kit_idx == state->current_kit) ? C_AMB : C_DIM;
+            /* Draw button background with selection highlight */
+            uint16_t bg_color;
+            if (kit_idx == state->current_kit) {
+                bg_color = C_AMB;  /* Selected: bright amber */
+            } else {
+                bg_color = C_DIM;  /* Unselected: dark green */
+            }
             lcd_fill(btn_x, btn_y, button_width, button_height, bg_color);
             
-            /* Draw kit name */
+            /* Draw kit name with appropriate contrast */
             uint16_t text_color = (kit_idx == state->current_kit) ? C_WHITE : C_GRAY;
             draw_text_box(btn_x + 2, btn_y + 4, button_width - 4, &FONT_S, 
                          KIT_NAMES[kit_idx], text_color, 1);

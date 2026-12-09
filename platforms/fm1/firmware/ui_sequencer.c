@@ -28,6 +28,46 @@ static const char* MODE_NAMES[ROW_MODE_COUNT] = {
     "TURING"
 };
 
+/* Helper: get pattern data for a row (for visualization) */
+static void sequencer_get_row_pattern(const sequencer_state_t* state, int row, uint8_t* pattern, int max_steps) {
+    const row_state_t* row_state = &state->row_states[row];
+    
+    /* Initialize pattern to zeros */
+    for (int i = 0; i < max_steps; i++) {
+        pattern[i] = 0;
+    }
+    
+    switch (row_state->mode) {
+    case ROW_MODE_EUCLIDEAN:
+        /* Copy Euclidean pattern */
+        for (int i = 0; i < max_steps && i < ROW_SEQ_MAX_STEPS; i++) {
+            pattern[i] = row_state->euclidean.pattern[i];
+        }
+        break;
+        
+    case ROW_MODE_TURING:
+        /* Copy Turing pattern */
+        for (int i = 0; i < max_steps && i < ROW_SEQ_MAX_STEPS; i++) {
+            pattern[i] = row_state->turing.pattern[i];
+        }
+        break;
+        
+    case ROW_MODE_RANDOM:
+        /* For random mode, show probability as a visual indicator */
+        /* Higher probability = more steps lit (approximation) */
+        int prob = row_state->random.probability;
+        for (int i = 0; i < max_steps; i++) {
+            /* Simple threshold: light up steps based on probability */
+            pattern[i] = (i * 127 / max_steps) < prob ? 1 : 0;
+        }
+        break;
+        
+    default:
+        /* GRIDS, MIDI, etc. - no static pattern to show */
+        break;
+    }
+}
+
 void sequencer_init(sequencer_state_t* state)
 {
     state->current_row = 0;
@@ -140,19 +180,23 @@ void sequencer_draw(const sequencer_state_t* state)
         draw_text_box(grid_x, label_y + 2, 40, &FONT_S, ROW_NAMES[row], C_GRAY, 0);
     }
     
-    /* Draw step grid */
+    /* Draw step grid with actual pattern data */
     int step_grid_x = grid_x + 45;
     int step_grid_width = grid_width - 45;
     int steps_per_row = 16;
     int step_size = (step_grid_width - (steps_per_row * UI_STEP_SPACING)) / steps_per_row;
     
+    /* Get pattern data for each row and draw it */
+    uint8_t pattern[ROW_SEQ_MAX_STEPS];
     for (int row = 0; row < SEQUENCER_NUM_ROWS; row++) {
+        sequencer_get_row_pattern(state, row, pattern, steps_per_row);
+        
         for (int step = 0; step < steps_per_row; step++) {
             int step_x = step_grid_x + step * (step_size + UI_STEP_SPACING);
             int step_y = grid_y + row * (UI_STEP_SIZE + UI_STEP_SPACING);
             
-            /* Draw step background */
-            uint16_t bg_color = C_DIM;  /* Default inactive */
+            /* Draw step background based on pattern data */
+            uint16_t bg_color = pattern[step] ? C_HI : C_DIM;
             lcd_fill(step_x, step_y, step_size, UI_STEP_SIZE, bg_color);
         }
     }

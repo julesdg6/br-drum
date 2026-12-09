@@ -1,0 +1,134 @@
+[0;32mBR-DRUM FM-1 Firmware Build[0m
+===============================
+Checking prerequisites...
+[0;32m✓ Prerequisites OK[0m
+
+Building BR-DRUM for FM-1...
+  Project root: /home/julesd/Work/BR-Drum
+  Dinghy:       /home/julesd/dinghy
+  Build dir:    /home/julesd/Work/BR-Drum/build/fm1
+
+Preparing Dinghy build tree...
+build.py already configured for BR-DRUM
+
+Running Dinghy build...
+In file included from firmware/src/brdrum_fm1.c:71:
+firmware/src/ui_sequencer.h:16:5: error: unknown type name 'row_config_t'; did you mean 'random_config_t'?
+    row_config_t row_configs[SEQUENCER_NUM_ROWS]; /* Per-row configuration */
+    ^~~~~~~~~~~~
+    random_config_t
+firmware/src/row_sequencer.h:41:3: note: 'random_config_t' declared here
+} random_config_t;
+  ^
+In file included from firmware/src/brdrum_fm1.c:81:
+firmware/src/grids.c:21:13: warning: unused variable 'i' [-Wunused-variable]
+    uint8_t i, j, step, part;
+            ^
+firmware/src/grids.c:21:16: warning: unused variable 'j' [-Wunused-variable]
+    uint8_t i, j, step, part;
+               ^
+firmware/src/grids.c:21:19: warning: unused variable 'step' [-Wunused-variable]
+    uint8_t i, j, step, part;
+                  ^
+firmware/src/grids.c:21:25: warning: unused variable 'part' [-Wunused-variable]
+    uint8_t i, j, step, part;
+                        ^
+firmware/src/grids.c:43:25: warning: unused variable 'part' [-Wunused-variable]
+    uint8_t i, j, step, part;
+                        ^
+In file included from firmware/src/brdrum_fm1.c:82:
+firmware/src/row_sequencer.c:27:19: warning: comparison of constant 992 with expression of type 'uint8_t' (aka 'unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
+    for (i = 0; i < sizeof(row_sequencer_t); i++) {
+                ~ ^ ~~~~~~~~~~~~~~~~~~~~~~~
+firmware/src/row_sequencer.c:227:17: warning: enumeration value 'ROW_MODE_COUNT' not handled in switch [-Wswitch]
+        switch (row->mode) {
+                ^
+In file included from firmware/src/brdrum_fm1.c:83:
+firmware/src/ui_common.c:11:13: error: conflicting types for 'lcd_fill'
+extern void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+            ^
+firmware/src/lcd.c:87:13: note: previous definition is here
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+            ^
+In file included from firmware/src/brdrum_fm1.c:83:
+firmware/src/ui_common.c:12:69: error: unknown type name 'font_t'
+extern void draw_text_box(uint16_t x, uint16_t y, uint16_t w, const font_t* font, 
+                                                                    ^
+firmware/src/ui_common.c:136:9: warning: implicit declaration of function 'lcd_pixel' is invalid in C99 [-Wimplicit-function-declaration]
+        lcd_pixel(x, y, C_LINE);
+        ^
+In file included from firmware/src/brdrum_fm1.c:84:
+firmware/src/ui_kit_select.c:8:13: error: conflicting types for 'lcd_fill'
+extern void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+            ^
+firmware/src/lcd.c:87:13: note: previous definition is here
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+            ^
+In file included from firmware/src/brdrum_fm1.c:84:
+firmware/src/ui_kit_select.c:9:69: error: unknown type name 'font_t'
+extern void draw_text_box(uint16_t x, uint16_t y, uint16_t w, const font_t* font, 
+                                                                    ^
+In file included from firmware/src/brdrum_fm1.c:85:
+firmware/src/ui_drum_editor.c:8:13: error: conflicting types for 'lcd_fill'
+extern void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+            ^
+firmware/src/lcd.c:87:13: note: previous definition is here
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+            ^
+In file included from firmware/src/brdrum_fm1.c:85:
+firmware/src/ui_drum_editor.c:9:69: error: unknown type name 'font_t'
+extern void draw_text_box(uint16_t x, uint16_t y, uint16_t w, const font_t* font, 
+                                                                    ^
+In file included from firmware/src/brdrum_fm1.c:86:
+firmware/src/ui_sequencer.c:8:13: error: conflicting types for 'lcd_fill'
+extern void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
+            ^
+firmware/src/lcd.c:87:13: note: previous definition is here
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+            ^
+In file included from firmware/src/brdrum_fm1.c:86:
+firmware/src/ui_sequencer.c:9:69: error: unknown type name 'font_t'
+extern void draw_text_box(uint16_t x, uint16_t y, uint16_t w, const font_t* font, 
+                                                                    ^
+firmware/src/ui_sequencer.c:43:31: error: no member named 'mode' in 'random_config_t'
+        state->row_configs[i].mode = ROW_MODE_GRIDS;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:44:31: error: no member named 'random' in 'random_config_t'
+        state->row_configs[i].random.probability = 64;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:45:31: error: no member named 'euclidean' in 'random_config_t'
+        state->row_configs[i].euclidean.pulses = 4;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:46:31: error: no member named 'grids' in 'random_config_t'
+        state->row_configs[i].grids.x = 64;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:47:31: error: no member named 'grids' in 'random_config_t'
+        state->row_configs[i].grids.y = 64;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:48:31: error: no member named 'turing' in 'random_config_t'
+        state->row_configs[i].turing.seed_length = 8;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:49:31: error: no member named 'turing' in 'random_config_t'
+        state->row_configs[i].turing.mutation_rate = 32;
+        ~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:65:70: error: no member named 'mode' in 'random_config_t'
+        state->current_mode = state->row_configs[state->current_row].mode;
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:75:48: error: no member named 'mode' in 'random_config_t'
+        state->row_configs[state->current_row].mode = state->current_mode;
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^
+firmware/src/ui_sequencer.c:80:9: error: unknown type name 'row_config_t'; did you mean 'random_config_t'?
+        row_config_t* config = &state->row_configs[state->current_row];
+        ^~~~~~~~~~~~
+        random_config_t
+firmware/src/row_sequencer.h:41:3: note: 'random_config_t' declared here
+} random_config_t;
+  ^
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+8 warnings and 20 errors generated.
+warning: SDK uboot.boot differs from AC79NN_SDK_V1.2.1; the package will not match the reference
+warning: SDK cfg_tool.bin differs from AC79NN_SDK_V1.2.1; the package will not match the reference
+warning: SDK cfg/eq_cfg_hw.bin differs from AC79NN_SDK_V1.2.1; the package will not match the reference
+loader: image 10544 B at 0x1c0a800, bss end 0x1c0ff90
+loader: ota.bin 9120 B
+build: pi32v2/bin/clang failed

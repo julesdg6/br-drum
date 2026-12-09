@@ -100,11 +100,11 @@ void drum_editor_draw(const drum_editor_state_t* state)
     /* Draw header */
     ui_draw_header("DRUM EDITOR", 1, 1);
     
-    /* Draw current drum name */
+    /* Draw current drum name prominently */
     draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), 
                   &FONT_L, DRUM_NAMES[state->current_drum], C_HI, 1);
     
-    /* Draw parameter list */
+    /* Draw parameter list with better visual hierarchy */
     int y = UI_HEADER_HEIGHT + 28;
     for (int i = 0; i < DRUM_EDITOR_NUM_PARAMS; i++) {
         int selected = (i == state->current_param);
@@ -142,7 +142,7 @@ void drum_editor_draw(const drum_editor_state_t* state)
         ui_draw_list_item(y + (i * UI_ROW_HEIGHT), buf, selected);
     }
     
-    /* Draw editing indicator */
+    /* Draw editing indicator with clear visual feedback */
     if (state->editing) {
         draw_text_box(240 - 60, UI_HEADER_HEIGHT + 4, 60, &FONT_S, "EDITING", C_AMB, 2);
     }

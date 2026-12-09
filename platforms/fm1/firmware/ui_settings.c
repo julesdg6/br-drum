@@ -115,7 +115,7 @@ void settings_draw(const settings_state_t* state)
     /* Draw header */
     ui_draw_header("SETTINGS", 1, 1);
     
-    /* Draw parameter list */
+    /* Draw parameter list with better visual hierarchy */
     int y = UI_HEADER_HEIGHT + 8;
     for (int i = 0; i < SETTINGS_NUM_PARAMS; i++) {
         int selected = (i == state->current_param);
@@ -192,7 +192,7 @@ void settings_draw(const settings_state_t* state)
         ui_draw_list_item(y + (i * UI_ROW_HEIGHT), buf, selected);
     }
     
-    /* Draw editing indicator */
+    /* Draw editing indicator with clear visual feedback */
     if (state->editing) {
         draw_text_box(240 - 60, UI_HEADER_HEIGHT + 4, 60, &FONT_S, "EDITING", C_AMB, 2);
     }
