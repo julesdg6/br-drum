@@ -10,6 +10,38 @@ BR-DRUM is an open-source, cross-platform, synthesis-first hybrid drum machine, 
 
 It is part of the same instrument family as BR303.
 
+## FM-1 Interface Screenshots
+
+The M-VAVE FM-1 port features a complete 6-page UI system with multi-mode row sequencing:
+
+![Boot Screen](docs/screenshots/fm1-ui/ui_tour-500.png)
+*Boot splash — BR-DRUM v0.2.0*
+
+![Kit Selection](docs/screenshots/fm1-ui/ui_tour-1000.png)
+*Kit selection — 40 kits with encoder scrolling*
+
+![Drum Editor](docs/screenshots/fm1-ui/ui_tour-1500.png)
+*Drum editor — 10 drums × 6 parameters (Pitch, Decay, Tone, Level, Pan, Attack)*
+
+![Sequencer Config](docs/screenshots/fm1-ui/ui_tour-3000.png)
+*Sequencer config — per-row mode selection (RANDOM, EUCLID, GRIDS, MIDI, TURING)*
+
+![Effects](docs/screenshots/fm1-ui/ui_tour-4500.png)
+*Effects page — Reverb, Delay, Compressor, Sidechain*
+
+![Settings](docs/screenshots/fm1-ui/ui_tour-6000.png)
+*Settings — global configuration and calibration*
+
+### Row Sequencing Modes
+
+Each of the 10 drum rows can be set to an independent sequencing mode:
+
+- **RANDOM** — stochastic step generation with density control
+- **EUCLID** — Euclidean rhythm patterns (Bjorklund algorithm)
+- **GRIDS** — Mutable Instruments Grids-inspired generative sequencer
+- **MIDI** — external MIDI note input per row
+- **TURING** — evolving random seed patterns with mutation control
+
 1. Mandatory target platforms
 
 BR-DRUM must support three primary deployment targets from a shared codebase:

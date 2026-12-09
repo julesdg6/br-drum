@@ -2,6 +2,15 @@
 
 This directory contains the M-VAVE FM-1 hardware adapter for BR-DRUM, implementing a bridge between the shared DSP core and the Dinghy framework.
 
+## UI Screenshots
+
+![Boot](../../docs/screenshots/fm1-ui/ui_tour-500.png)
+![Kit Select](../../docs/screenshots/fm1-ui/ui_tour-1000.png)
+![Drum Editor](../../docs/screenshots/fm1-ui/ui_tour-1500.png)
+![Sequencer](../../docs/screenshots/fm1-ui/ui_tour-3000.png)
+![Effects](../../docs/screenshots/fm1-ui/ui_tour-4500.png)
+![Settings](../../docs/screenshots/fm1-ui/ui_tour-6000.png)
+
 ## Overview
 
 The FM-1 target runs on JieLi AC791N (pi32v2) with severe constraints:

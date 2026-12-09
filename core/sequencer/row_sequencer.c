@@ -9,6 +9,7 @@
  */
 
 #include "row_sequencer.h"
+#include <string.h>  /* memset for pattern initialization */
 
 /* Simple LFSR for deterministic randomness */
 static uint32_t row_seq_prng_next(uint32_t* state)
