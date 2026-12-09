@@ -92,7 +92,7 @@ static settings_state_t settings_state;        /* Settings page state */
 #include "samples_acoustic.c"  /* The actual sample data arrays */
 
 /* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
-static uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
+uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
 
 #define KIT_ACOUSTIC 0
 #define KIT_SYNTHESIS_START 1  /* All kits >= 1 use synthesis for now */
@@ -118,6 +118,28 @@ enum {
     DRUM_COWBELL = 9
 };
 
+/* Simple one-pole low-pass filter for smoother sounds */
+typedef struct {
+    int32_t state;  /* Filter state (Q15) */
+} lpf_t;
+
+static inline int32_t lpf_process(lpf_t* f, int32_t input, uint16_t cutoff)
+{
+    /* cutoff: 0..32767 where higher = more high-frequency content retained */
+    /* Simple one-pole: y[n] = alpha * x[n] + (1-alpha) * y[n-1] */
+    /* alpha = cutoff / 32768, implemented as fixed-point shift */
+    int32_t diff = input - f->state;
+    f->state += (diff * cutoff) >> 15;
+    return f->state;
+}
+
+/* High-pass filter for hats/cymbals (subtract low-passed from original) */
+static inline int32_t hpf_process(lpf_t* f, int32_t input, uint16_t cutoff)
+{
+    int32_t lp = lpf_process(f, input, cutoff);
+    return input - lp;
+}
+
 /* Voice state: one per drum type, fixed allocation (no malloc) */
 typedef struct {
     volatile uint32_t trigger;                 /* set by main loop when a note comes in */
@@ -129,9 +151,12 @@ typedef struct {
     uint8_t type;                              /* which drum */
     
     /* Sample playback fields (for ACOUSTIC kit) */
-    const int16_t* sample_data;                /* pointer to embedded sample array, NULL for synthesis */
+    const int16_t* sample_data;                /* pointer to embedded sample array, 0 for synthesis */
     uint32_t sample_len;                       /* length of sample in frames */
     uint32_t sample_pos;                       /* current position in sample */
+    
+    /* Filter state for improved synthesis */
+    lpf_t lpf;                                 /* Low-pass filter state */
 } voice_t;
 
 static voice_t voices[NV];                     /* static allocation, zeroed at boot */
@@ -276,27 +301,50 @@ static void app_audio(int32_t *out, uint32_t n)
                 /* Synthesis path: frequency and envelope depend on drum type */
                 switch (voice->type) {
             case DRUM_KICK:
-                /* Sine sweep: 150 Hz down to 50 Hz over 100 ms */
+                /* Improved kick: sine sweep + click transient + LPF for body */
                 freq_inc = 150u * 4294967296u / FS_LOCAL;
                 if (voice->env_phase > FS_LOCAL / 10u) {
                     freq_inc = 50u * 4294967296u / FS_LOCAL;
                 }
                 voice->phase += freq_inc;
                 sample = sine(voice->phase);
+                
+                /* Add click transient at attack (first 5ms) */
+                if (voice->env_phase < FS_LOCAL / 200u) {
+                    sample += noise_next() >> 2;
+                }
+                
+                /* Low-pass filter for warmth/body */
+                sample = lpf_process(&voice->lpf, sample, 8000);
                 break;
                 
-            case DRUM_SNARE:
-                /* Noise + 180 Hz triangle */
+            case DRUM_SNARE: {
+                /* Improved snare: band-passed noise + tuned body */
                 freq_inc = 180u * 4294967296u / FS_LOCAL;
                 voice->phase += freq_inc;
-                sample = (triangle(voice->phase) + noise_next()) >> 1;
+                
+                /* Body tone (triangle) filtered to remove harshness */
+                int32_t body = triangle(voice->phase);
+                body = lpf_process(&voice->lpf, body, 12000);
+                
+                /* Noise component with some filtering */
+                int32_t noise_comp = noise_next();
+                noise_comp = (noise_comp * 3) >> 2;  /* Reduce noise level slightly */
+                
+                sample = (body + noise_comp) >> 1;
                 break;
+            }
                 
             case DRUM_HAT_CLOSED:
-            case DRUM_HAT_OPEN:
-                /* High-passed noise (just noise for now, a real HPF would be better) */
-                sample = noise_next();
+            case DRUM_HAT_OPEN: {
+                /* Improved hats: high-passed noise for metallic character */
+                int32_t raw_noise = noise_next();
+                sample = hpf_process(&voice->lpf, raw_noise, 20000);
+                
+                /* Add slight resonance by mixing in a bit of the original */
+                sample = (sample * 3 + raw_noise) >> 2;
                 break;
+            }
                 
             case DRUM_CLAP:
                 /* Band-passed noise bursts (just noise for now) */
@@ -487,12 +535,41 @@ static void draw_ui_page(void)
         draw_splash();
         break;
         
-    case PAGE_PERFORMANCE:
-        /* Main performance view — drums playing */
+    case PAGE_PERFORMANCE: {
+        /* Main performance view — show current step and kit info */
         lcd_fill(0, 0, 240, 240, C_BLACK);
         ui_draw_header("BR-DRUM", 1, 1);
+        
+        /* Draw current kit name */
+        char buf[64];
+        int len = 0;
+        const char* kit_names[] = {"ACOUSTIC", "DEEP HOUSE", "TIGHT", "BRIGHT", "DUST", "808", "909", "606"};
+        int kit_idx = current_kit % 8;  /* Simple mapping for now */
+        draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 10, 240 - (2 * UI_MARGIN_X), &FONT_L, 
+                      (char*)kit_names[kit_idx], C_HI, 1);
+        
+        /* Draw simple step indicator (16 steps as dots) */
+        int step_y = 100;
+        int step_spacing = 14;
+        int start_x = (240 - (16 * step_spacing)) / 2;
+        
+        for (int s = 0; s < 16; s++) {
+            int dot_x = start_x + s * step_spacing;
+            uint16_t color = (s == row_seq_get_step(&row_seq)) ? C_AMB : C_DIM;
+            lcd_fill(dot_x, step_y, 8, 8, color);
+        }
+        
+        /* Draw transport status */
+        len = 0;
+        buf[len++] = 'S'; buf[len++] = 'T'; buf[len++] = 'E'; buf[len++] = 'P'; 
+        buf[len++] = ':'; buf[len++] = ' '; buf[len++] = '0' + ((row_seq_get_step(&row_seq) / 10) % 10);
+        buf[len++] = '0' + (row_seq_get_step(&row_seq) % 10);
+        buf[len] = 0;
+        draw_text_box(UI_MARGIN_X, step_y + 20, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_GRAY, 1);
+        
         ui_draw_footer("PLAY:START/STOP REC:RECORD");
         break;
+    }
         
     case PAGE_KIT_SELECT:
         kit_select_draw(&kit_select_state);
