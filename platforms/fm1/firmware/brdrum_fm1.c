@@ -470,70 +470,9 @@ static void app_main(void)
         /* Handle UI navigation */
         ui_handle_input(&ui_state, btn_edges, &rel);
         
-        if (btn_edges & (1u << BTN_OCT_DOWN) && octave_shift > -2) {
-            octave_shift--;
-            /* Redraw screen with new octave */
-            lcd_fill(0, 0, 240, 240, C_BLACK);
-            draw_text_box(0, 80, 240, &FONT_L, "BR-DRUM", C_WHITE, 1);
-            char buf[32];
-            int len = 0;
-            buf[len++] = 'O'; buf[len++] = 'C'; buf[len++] = 'T'; buf[len++] = ' ';
-            if (octave_shift < 0) { buf[len++] = '-'; }
-            else if (octave_shift > 0) { buf[len++] = '+'; }
-            buf[len++] = '0' + (octave_shift < 0 ? -octave_shift : octave_shift);
-            buf[len] = 0;
-            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
-        }
-        if (btn_edges & (1u << BTN_OCT_UP) && octave_shift < 2) {
-            octave_shift++;
-            /* Redraw screen with new octave */
-            lcd_fill(0, 0, 240, 240, C_BLACK);
-            draw_text_box(0, 80, 240, &FONT_L, "BR-DRUM", C_WHITE, 1);
-            char buf[32];
-            int len = 0;
-            buf[len++] = 'O'; buf[len++] = 'C'; buf[len++] = 'T'; buf[len++] = ' ';
-            if (octave_shift < 0) { buf[len++] = '-'; }
-            else if (octave_shift > 0) { buf[len++] = '+'; }
-            buf[len++] = '0' + (octave_shift < 0 ? -octave_shift : octave_shift);
-            buf[len] = 0;
-            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
-        }
-        
-        /* SEQ button: cycle through modes for selected row */
-        static uint8_t selected_row = 0;  /* Currently selected row (0-9) */
-        if (btn_edges & (1u << BTN_SEQ)) {
-            row_mode_t current_mode = row_seq_get_mode(&row_seq, selected_row);
-            row_mode_t next_mode = (current_mode + 1) % ROW_MODE_COUNT;
-            row_seq_set_mode(&row_seq, selected_row, next_mode);
-            
-            /* Show mode on screen */
-            lcd_fill(0, 0, 240, 240, C_BLACK);
-            draw_text_box(0, 60, 240, &FONT_L, "ROW MODE", C_WHITE, 1);
-            char buf[32];
-            int len = 0;
-            const char* mode_names[] = {"RANDOM", "EUCLID", "GRIDS", "MIDI", "TURING"};
-            const char* name = mode_names[next_mode];
-            while (*name && len < 31) { buf[len++] = *name++; }
-            buf[len] = 0;
-            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
-        }
-        
-        /* SEL button: select next row */
-        if (btn_edges & (1u << BTN_SEL)) {
-            selected_row = (selected_row + 1) % 10;
-            
-            /* Show selected row on screen */
-            lcd_fill(0, 0, 240, 240, C_BLACK);
-            draw_text_box(0, 60, 240, &FONT_L, "SELECT ROW", C_WHITE, 1);
-            char buf[32];
-            int len = 0;
-            const char* row_names[] = {"KICK", "SNARE", "HH CL", "HH OP", "CLAP", 
-                                       "TOM LO", "TOM MD", "TOM HI", "RIM", "COWB"};
-            const char* name = row_names[selected_row];
-            while (*name && len < 31) { buf[len++] = *name++; }
-            buf[len] = 0;
-            draw_text_box(0, 120, 240, &FONT_S, buf, C_WHITE, 1);
-        }
+        /* Octave shift handled by performance page via encoders/buttons.
+         * Row selection handled within sequencer page.
+         * Direct screen drawing removed to prevent conflicts with UI pages. */
         
         if (btn_edges & (1u << BTN_PLAY)) {
             /* Placeholder: start/stop sequencer */
@@ -614,14 +553,19 @@ static void app_main(void)
         
         /* Draw current UI page (only when not playing drums) */
         if (ui_get_current_page(&ui_state) != PAGE_PERFORMANCE) {
-            /* Only redraw on input or state change to prevent flicker */
+            /* Only redraw on input change, page change, or periodic update to prevent flicker */
             static uint32_t last_btn_edges = 0, last_keys = 0;
+            static ui_page_t last_page = PAGE_BOOT;
             int needs_redraw = 0;
             
-            if (btn_edges != last_btn_edges || keys != last_keys) {
+            ui_page_t current_page = ui_get_current_page(&ui_state);
+            
+            /* Redraw if input changed OR page changed */
+            if (btn_edges != last_btn_edges || keys != last_keys || current_page != last_page) {
                 needs_redraw = 1;
                 last_btn_edges = btn_edges;
                 last_keys = keys;
+                last_page = current_page;
             }
             
             /* Also redraw periodically for animated elements (every ~100ms) */
