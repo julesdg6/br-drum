@@ -211,7 +211,7 @@ static int32_t square(uint32_t ph)
 #define KIT_STYLE_GENERIC 4  /* Generic synthesis */
 
 /* Current kit style (derived from current_kit) */
-static uint8_t current_kit_style = KIT_STYLE_808;
+uint8_t current_kit_style = KIT_STYLE_808;  /* Non-static so ui_kit_select.c can update it */
 
 /* Improved envelope with proper ADSR */
 typedef struct {
@@ -422,6 +422,10 @@ static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
         case DRUM_KICK:
             if (current_kit_style == KIT_STYLE_808) {
                 sample = synth_kick_808(voice, velocity);
+            } else if (current_kit_style == KIT_STYLE_909) {
+                sample = synth_kick_909(voice, velocity);
+            } else if (current_kit_style == KIT_STYLE_606) {
+                sample = synth_kick_606(voice, velocity);
             } else {
                 /* Generic kick synthesis */
                 uint32_t freq_inc = (150u * 4294967296u) / FS_LOCAL;
@@ -434,6 +438,10 @@ static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
         case DRUM_SNARE:
             if (current_kit_style == KIT_STYLE_909) {
                 sample = synth_snare_909(voice, velocity);
+            } else if (current_kit_style == KIT_STYLE_808) {
+                sample = synth_snare_808(voice, velocity);
+            } else if (current_kit_style == KIT_STYLE_606) {
+                sample = synth_snare_606(voice, velocity);
             } else {
                 /* Generic snare */
                 uint32_t freq_inc = (180u * 4294967296u) / FS_LOCAL;
