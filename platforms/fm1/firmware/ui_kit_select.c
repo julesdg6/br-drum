@@ -70,6 +70,10 @@ void kit_select_handle_input(kit_select_state_t* state, uint32_t btn_edges, int8
             state->current_kit = 0;
         }
         
+        /* Update global kit selection for audio engine */
+        extern uint8_t current_kit;
+        current_kit = state->current_kit;
+        
         /* Adjust scroll offset to keep current kit visible */
         if (state->current_kit < state->scroll_offset) {
             state->scroll_offset = state->current_kit;

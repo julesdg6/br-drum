@@ -92,7 +92,7 @@ static settings_state_t settings_state;        /* Settings page state */
 #include "samples_acoustic.c"  /* The actual sample data arrays */
 
 /* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
-static uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
+uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
 
 #define KIT_ACOUSTIC 0
 #define KIT_SYNTHESIS_START 1  /* All kits >= 1 use synthesis for now */
