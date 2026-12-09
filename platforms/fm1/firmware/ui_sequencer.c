@@ -55,10 +55,12 @@ static void sequencer_get_row_pattern(const sequencer_state_t* state, int row, u
     case ROW_MODE_RANDOM:
         /* For random mode, show probability as a visual indicator */
         /* Higher probability = more steps lit (approximation) */
-        int prob = row_state->random.probability;
-        for (int i = 0; i < max_steps; i++) {
-            /* Simple threshold: light up steps based on probability */
-            pattern[i] = (i * 127 / max_steps) < prob ? 1 : 0;
+        {
+            int prob = row_state->random.probability;
+            for (int i = 0; i < max_steps; i++) {
+                /* Simple threshold: light up steps based on probability */
+                pattern[i] = (i * 127 / max_steps) < prob ? 1 : 0;
+            }
         }
         break;
         

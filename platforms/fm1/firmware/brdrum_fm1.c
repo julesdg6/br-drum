@@ -211,7 +211,7 @@ static int32_t square(uint32_t ph)
 #define KIT_STYLE_GENERIC 4  /* Generic synthesis */
 
 /* Current kit style (derived from current_kit) */
-static uint8_t current_kit_style = KIT_STYLE_808;
+uint8_t current_kit_style = KIT_STYLE_808;  /* Non-static so ui_kit_select.c can update it */
 
 /* Improved envelope with proper ADSR */
 typedef struct {
@@ -288,6 +288,71 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     return sample;
 }
 
+/* 909-style kick: tighter, punchier with more attack transient */
+static int32_t synth_kick_909(voice_t* voice, uint8_t velocity) {
+    /* 909 kick: starts at ~70Hz, sweeps down to ~50Hz over 80ms (faster than 808) */
+    uint32_t freq_start = 70u;
+    uint32_t freq_end = 50u;
+    uint32_t sweep_duration = FS_LOCAL / 12u;  /* ~80ms sweep (faster) */
+    
+    /* Calculate frequency based on envelope phase */
+    uint32_t freq;
+    if (voice->env_phase < sweep_duration) {
+        int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
+        freq = freq_start + (((freq_end - freq_start) * progress) >> 15);
+    } else {
+        freq = freq_end;
+    }
+    
+    /* Phase accumulator */
+    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
+    voice->phase += freq_inc;
+    
+    /* Generate sine wave */
+    int32_t sample = sine(voice->phase);
+    
+    /* Add stronger click transient for punch (first 1.5ms) */
+    if (voice->env_phase < FS_LOCAL / 670u) {
+        sample += noise_next() >> 2;  /* More noise for attack */
+    }
+    
+    /* Band-pass filter for tighter character */
+    sample = bpf_process((bpf_t*)&voice->lpf, sample, 12000);
+    
+    return sample;
+}
+
+/* 606-style kick: shorter, simpler, less saturated */
+static int32_t synth_kick_606(voice_t* voice, uint8_t velocity) {
+    /* 606 kick: starts at ~60Hz, sweeps to ~50Hz over 120ms (slower decay than 909) */
+    uint32_t freq_start = 60u;
+    uint32_t freq_end = 50u;
+    uint32_t sweep_duration = FS_LOCAL / 8u;  /* ~120ms sweep */
+    
+    uint32_t freq;
+    if (voice->env_phase < sweep_duration) {
+        int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
+        freq = freq_start + (((freq_end - freq_start) * progress) >> 15);
+    } else {
+        freq = freq_end;
+    }
+    
+    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
+    voice->phase += freq_inc;
+    
+    int32_t sample = sine(voice->phase);
+    
+    /* Minimal click transient */
+    if (voice->env_phase < FS_LOCAL / 1000u) {
+        sample += noise_next() >> 4;  /* Less noise than 808/909 */
+    }
+    
+    /* Simple low-pass, less aggressive filtering */
+    sample = lpf_process(&voice->lpf, sample, 7000);
+    
+    return sample;
+}
+
 /* Improved snare synthesis: 909-style with bandpass filtering */
 static int32_t synth_snare_909(voice_t* voice, uint8_t velocity) {
     /* 909 snare: noise + tuned body (180Hz triangle) */
@@ -303,6 +368,42 @@ static int32_t synth_snare_909(voice_t* voice, uint8_t velocity) {
     
     /* Band-pass filter to tighten the sound */
     mixed = bpf_process((bpf_t*)&voice->lpf, mixed, 15000);
+    
+    return mixed;
+}
+
+/* 808-style snare: more electronic, less noise-heavy */
+static int32_t synth_snare_808(voice_t* voice, uint8_t velocity) {
+    /* 808 snare: triangle body + lighter noise mix (40% noise, 60% body) */
+    uint32_t freq_inc = (220u * 4294967296u) / FS_LOCAL;  /* Higher pitch than 909 */
+    voice->phase += freq_inc;
+    int32_t body = triangle(voice->phase);
+    
+    int32_t noise_comp = noise_next();
+    
+    /* More body emphasis for 808 character */
+    int32_t mixed = ((body * 3) + (noise_comp)) >> 2;
+    
+    /* Lighter filtering - 808 snares are less tight */
+    mixed = lpf_process(&voice->lpf, mixed, 10000);
+    
+    return mixed;
+}
+
+/* 606-style snare: rawer, simpler, more noise */
+static int32_t synth_snare_606(voice_t* voice, uint8_t velocity) {
+    /* 606 snare: mostly noise with minimal tonal component */
+    uint32_t freq_inc = (150u * 4294967296u) / FS_LOCAL;  /* Lower pitch */
+    voice->phase += freq_inc;
+    int32_t body = triangle(voice->phase);
+    
+    int32_t noise_comp = noise_next();
+    
+    /* Noise-heavy for raw 606 character (70% noise, 30% body) */
+    int32_t mixed = ((noise_comp * 7) + (body)) >> 3;
+    
+    /* Tight bandpass for sharper attack */
+    mixed = bpf_process((bpf_t*)&voice->lpf, mixed, 18000);
     
     return mixed;
 }
@@ -875,6 +976,9 @@ static void app_main(void)
     int8_t octave_shift = 0;                   /* -2..+2 octaves */
     uint32_t samples_per_step = 0;            /* Cached: samples per step at current BPM */
     int bpm = 120;                            /* Default tempo */
+    
+    /* Initialize color palette (GREEN theme) before any drawing */
+    palette_set(0);
     
     /* Draw splash screen on boot */
     draw_splash();
