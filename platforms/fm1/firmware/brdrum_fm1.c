@@ -189,7 +189,11 @@ static void app_audio(int32_t *out, uint32_t n)
     
     /* Advance clock and sequencer FIRST (in audio time, not main loop time) */
     clock_audio(n);
-    row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
+    
+    /* Only advance sequencer if transport is running */
+    if (clk_run) {
+        row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
+    }
     
     /* Trigger drums based on row sequencer output */
     for (uint8_t k = 0; k < 10u; k++) {
