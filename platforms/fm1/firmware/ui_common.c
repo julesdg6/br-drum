@@ -206,3 +206,165 @@ void ui_draw_slider(int y, const char* label, int value, int min, int max)
         lcd_fill(bar_x + handle_pos - 2, bar_y - 2, 4, bar_height + 4, C_HI);
     }
 }
+
+/* New professional UI components */
+
+void ui_draw_step_grid(int x, int y, int steps, int rows, int current_step, 
+                       const uint8_t* pattern, int pattern_stride)
+{
+    for (int row = 0; row < rows; row++) {
+        for (int step = 0; step < steps; step++) {
+            int step_x = x + step * (UI_STEP_SIZE + UI_STEP_SPACING);
+            int step_y = y + row * (UI_STEP_SIZE + UI_STEP_SPACING);
+            
+            /* Check if this step is active */
+            int active = 0;
+            if (pattern && row < rows) {
+                int pattern_idx = row * pattern_stride + step;
+                if (pattern_idx < pattern_stride * rows) {
+                    active = pattern[pattern_idx] & 1;
+                }
+            }
+            
+            /* Draw step background */
+            uint16_t bg_color = active ? C_HI : C_DIM;
+            lcd_fill(step_x, step_y, UI_STEP_SIZE, UI_STEP_SIZE, bg_color);
+            
+            /* Highlight current step column */
+            if (step == current_step) {
+                lcd_fill(step_x - 1, step_y - 1, UI_STEP_SIZE + 2, UI_STEP_SIZE + 2, C_AMB);
+                /* Redraw the step on top */
+                lcd_fill(step_x, step_y, UI_STEP_SIZE, UI_STEP_SIZE, bg_color);
+            }
+        }
+    }
+}
+
+void ui_draw_kit_grid(int x, int y, int cols, int rows, int selected_kit,
+                      const char** kit_names, int kit_count)
+{
+    for (int row = 0; row < rows; row++) {
+        for (int col = 0; col < cols; col++) {
+            int kit_idx = row * cols + col;
+            if (kit_idx >= kit_count) break;
+            
+            int btn_x = x + col * (UI_KIT_BUTTON_WIDTH + UI_GRID_MARGIN);
+            int btn_y = y + row * (UI_KIT_BUTTON_HEIGHT + UI_GRID_MARGIN);
+            
+            /* Draw button background */
+            uint16_t bg_color = (kit_idx == selected_kit) ? C_AMB : C_DIM;
+            lcd_fill(btn_x, btn_y, UI_KIT_BUTTON_WIDTH, UI_KIT_BUTTON_HEIGHT, bg_color);
+            
+            /* Draw kit name */
+            uint16_t text_color = (kit_idx == selected_kit) ? C_WHITE : C_GRAY;
+            draw_text_box(btn_x + 2, btn_y + 4, UI_KIT_BUTTON_WIDTH - 4, &FONT_S, 
+                         kit_names[kit_idx], text_color, 1);
+        }
+    }
+}
+
+void ui_draw_param_bar(int y, const char* label, int value, int min, int max, int width)
+{
+    char buf[32];
+    int len = 0;
+    
+    /* Draw label */
+    draw_text_box(UI_MARGIN_X, y, 80, &FONT_S, label, C_GRAY, 0);
+    
+    /* Draw value */
+    len = 0;
+    if (value < 0) {
+        buf[len++] = '-';
+        value = -value;
+    }
+    if (value == 0) {
+        buf[len++] = '0';
+    } else {
+        char digits[10];
+        int digit_count = 0;
+        while (value > 0 && digit_count < 10) {
+            digits[digit_count++] = '0' + (value % 10);
+            value /= 10;
+        }
+        for (int i = digit_count - 1; i >= 0; i--) {
+            buf[len++] = digits[i];
+        }
+    }
+    buf[len] = 0;
+    
+    draw_text_box(90, y, 40, &FONT_S, buf, C_HI, 2);
+    
+    /* Draw bar */
+    int bar_x = 135;
+    int bar_y = y + 4;
+    int bar_height = UI_PARAM_BAR_HEIGHT;
+    
+    /* Draw track */
+    lcd_fill(bar_x, bar_y, width, bar_height, C_DIM);
+    
+    /* Draw fill */
+    int range = max - min;
+    if (range > 0) {
+        int fill_width = ((value - min) * width) / range;
+        if (fill_width < 0) fill_width = 0;
+        if (fill_width > width) fill_width = width;
+        
+        lcd_fill(bar_x, bar_y, fill_width, bar_height, C_HI);
+    }
+}
+
+void ui_draw_transport_status(int y, int playing)
+{
+    const char* status = playing ? "PLAY" : "STOP";
+    uint16_t color = playing ? C_HI : C_DIM;
+    
+    draw_text_box(UI_MARGIN_X, y, 240 - (2 * UI_MARGIN_X), &FONT_S, status, color, 1);
+}
+
+void ui_draw_bpm_display(int x, int y, int bpm)
+{
+    char buf[16];
+    int len = 0;
+    
+    /* Draw "BPM" label */
+    draw_text_box(x, y, 40, &FONT_S, "BPM", C_GRAY, 0);
+    
+    /* Draw BPM value */
+    len = 0;
+    if (bpm >= 100) {
+        buf[len++] = '0' + (bpm / 100);
+        buf[len++] = '0' + ((bpm / 10) % 10);
+        buf[len++] = '0' + (bpm % 10);
+    } else if (bpm >= 10) {
+        buf[len++] = ' ';
+        buf[len++] = '0' + (bpm / 10);
+        buf[len++] = '0' + (bpm % 10);
+    } else {
+        buf[len++] = ' ';
+        buf[len++] = ' ';
+        buf[len++] = '0' + bpm;
+    }
+    buf[len] = 0;
+    
+    draw_text_box(x + 45, y, 60, &FONT_L, buf, C_HI, 0);
+}
+
+void ui_draw_pattern_indicator(int x, int y, int pattern_num, int total_patterns)
+{
+    char buf[16];
+    int len = 0;
+    
+    /* Draw "PAT" label */
+    draw_text_box(x, y, 40, &FONT_S, "PAT", C_GRAY, 0);
+    
+    /* Draw pattern number */
+    len = 0;
+    buf[len++] = '0' + ((pattern_num + 1) / 10);
+    buf[len++] = '0' + ((pattern_num + 1) % 10);
+    buf[len++] = '/';
+    buf[len++] = '0' + (total_patterns / 10);
+    buf[len++] = '0' + (total_patterns % 10);
+    buf[len] = 0;
+    
+    draw_text_box(x + 35, y, 60, &FONT_S, buf, C_HI, 0);
+}
