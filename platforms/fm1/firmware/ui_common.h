@@ -10,6 +10,22 @@
 
 #include <stdint.h>
 
+/* Button identifiers (must match platform.c enum for FM-1) */
+#define BTN_OCT_DOWN 0
+#define BTN_OCT_UP   1
+#define BTN_FX       2
+#define BTN_SEL      3
+#define BTN_ENV      4
+#define BTN_LFO      5
+#define BTN_EDIT     6
+#define BTN_GLO      7
+#define BTN_HOME     8
+#define BTN_SAVE     9
+#define BTN_ARP      10
+#define BTN_SEQ      11
+#define BTN_PLAY     12
+#define BTN_REC      13
+
 /* Page identifiers */
 typedef enum {
     PAGE_BOOT = 0,

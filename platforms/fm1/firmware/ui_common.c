@@ -74,6 +74,11 @@ void ui_handle_input(ui_state_t* state, uint32_t btn_edges, uint32_t* rel)
         ui_navigate_to(state, PAGE_SETTINGS);
     }
     
+    /* SEL button — kit select page */
+    if (btn_edges & (1u << BTN_SEL)) {
+        ui_navigate_to(state, PAGE_KIT_SELECT);
+    }
+    
     /* SEQ button — sequencer config */
     if (btn_edges & (1u << BTN_SEQ)) {
         ui_navigate_to(state, PAGE_SEQUENCER);
