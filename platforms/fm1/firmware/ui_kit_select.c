@@ -121,11 +121,11 @@ void kit_select_draw(const kit_select_state_t* state)
     buf[len] = 0;
     draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 1);
     
-    /* Draw kit grid (4 columns x 10 rows) with better visual hierarchy */
+    /* Draw kit grid using visible rows limit to fit on screen */
     int grid_x = UI_MARGIN_X;
     int grid_y = UI_HEADER_HEIGHT + 24;
     int cols = 4;
-    int rows = 10;
+    int rows = KIT_SELECT_VISIBLE_ROWS;  /* Use constant instead of hardcoded 10 */
     int button_width = 50;
     int button_height = 18;
     int margin = 4;
@@ -137,6 +137,9 @@ void kit_select_draw(const kit_select_state_t* state)
             
             int btn_x = grid_x + col * (button_width + margin);
             int btn_y = grid_y + row * (button_height + margin);
+            
+            /* Ensure button is within screen bounds */
+            if (btn_y + button_height > 240 - UI_FOOTER_HEIGHT) continue;
             
             /* Draw button background with selection highlight */
             uint16_t bg_color;

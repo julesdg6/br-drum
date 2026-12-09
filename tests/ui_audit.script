@@ -1,0 +1,60 @@
+# UI Audit Script for BR-DRUM FM-1
+# Navigates through all 7 pages and captures screenshots
+# Button mappings (from ui_common.h):
+#   BTN_GLO = 7 (Settings)
+#   BTN_SEL = 3 (Kit Select) 
+#   BTN_SEQ = 11 (Sequencer)
+#   BTN_FX = 2 (Effects)
+#   BTN_EDIT = 6 (Drum Editor)
+#   BTN_HOME = 8 (Back)
+#   BTN_PLAY = 12 (Play/Stop)
+
+# Start at BOOT page, capture it
+100 shot
+
+# Navigate to PERFORMANCE page (should be default after boot)
+500 btn 12
+800 shot
+
+# Go back to home/performance
+1000 btn 8
+1300 shot
+
+# Navigate to KIT SELECT page
+1500 btn 3
+1800 shot
+
+# Go back
+2000 btn 8
+2300 shot
+
+# Navigate to DRUM EDITOR page
+2500 btn 6
+2800 shot
+
+# Go back
+3000 btn 8
+3300 shot
+
+# Navigate to SEQUENCER page
+3500 btn 11
+3800 shot
+
+# Go back
+4000 btn 8
+4300 shot
+
+# Navigate to FX page
+4500 btn 2
+4800 shot
+
+# Go back
+5000 btn 8
+5300 shot
+
+# Navigate to SETTINGS page
+5500 btn 7
+5800 shot
+
+# End the test
+6000 end
