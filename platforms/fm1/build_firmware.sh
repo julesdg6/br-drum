@@ -83,6 +83,14 @@ echo "  Dinghy:       $DINGHY"
 echo "  Build dir:    $BUILD_DIR"
 echo ""
 
+# Validate includes before building
+echo "Validating source files..."
+if ! "$PYTHON" "$SCRIPT_DIR/validate_includes.py" "$PROJECT_ROOT/platforms/fm1/firmware"; then
+    echo -e "${RED}Error: Source file validation failed${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ Source validation passed${NC}"
+
 # Copy BR-DRUM files into Dinghy structure
 echo "Preparing Dinghy build tree..."
 cd "$DINGHY"
@@ -92,15 +100,9 @@ if [ -f firmware/src/dinghy.c ] && [ ! -f firmware/src/dinghy_backup.c ]; then
     cp firmware/src/dinghy.c firmware/src/dinghy_backup.c
 fi
 
-# Copy BR-DRUM app file
-cp "$PROJECT_ROOT/platforms/fm1/firmware/brdrum_fm1.c" firmware/src/brdrum_fm1.c
-
-# Copy splash bitmap header
-cp "$PROJECT_ROOT/platforms/fm1/firmware/splash_bitmap.h" firmware/src/splash_bitmap.h
-
-# Copy acoustic drum samples (for ACOUSTIC kit)
-cp "$PROJECT_ROOT/platforms/fm1/firmware/samples_acoustic.h" firmware/src/samples_acoustic.h
-cp "$PROJECT_ROOT/platforms/fm1/firmware/samples_acoustic.c" firmware/src/samples_acoustic.c
+# Copy all BR-DRUM source files using wildcards
+cp "$PROJECT_ROOT/platforms/fm1/firmware/"*.h firmware/src/
+cp "$PROJECT_ROOT/platforms/fm1/firmware/"*.c firmware/src/
 
 # Update build.py to compile brdrum_fm1.c instead of dinghy.c
 if grep -q "brdrum_fm1.c" tools/build.py; then
