@@ -614,7 +614,26 @@ static void app_main(void)
         
         /* Draw current UI page (only when not playing drums) */
         if (ui_get_current_page(&ui_state) != PAGE_PERFORMANCE) {
-            draw_ui_page();
+            /* Only redraw on input or state change to prevent flicker */
+            static uint32_t last_btn_edges = 0, last_keys = 0;
+            int needs_redraw = 0;
+            
+            if (btn_edges != last_btn_edges || keys != last_keys) {
+                needs_redraw = 1;
+                last_btn_edges = btn_edges;
+                last_keys = keys;
+            }
+            
+            /* Also redraw periodically for animated elements (every ~100ms) */
+            static uint32_t last_draw_ms = 0;
+            if (fm1_ms - last_draw_ms > 100) {
+                needs_redraw = 1;
+                last_draw_ms = fm1_ms;
+            }
+            
+            if (needs_redraw) {
+                draw_ui_page();
+            }
         }
         
         /* LEDs: light up keys that are sounding (placeholder) */
