@@ -35,10 +35,10 @@ void row_seq_init(row_sequencer_t* seq, grids_pattern_generator_t* grids)
     seq->step_counter = 0;
     seq->samples_per_step = (44100 * 60) / (seq->bpm * 8);  /* Eighth notes */
     
-    /* Initialize each row to GRIDS mode by default */
+    /* Initialize rows: 0-2 for GRIDS (BD/SD/HH), 3-9 disabled by default */
     for (i = 0; i < 10; i++) {
         seq->rows[i].mode = ROW_MODE_GRIDS;
-        seq->rows[i].enabled = 1;
+        seq->rows[i].enabled = (i < 3);  /* Only first 3 rows active for Grids */
         seq->rows[i].triggered = 0;
         seq->rows[i].accent = 0;
         
