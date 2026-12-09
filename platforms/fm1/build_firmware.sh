@@ -98,6 +98,10 @@ cp "$PROJECT_ROOT/platforms/fm1/firmware/brdrum_fm1.c" firmware/src/brdrum_fm1.c
 # Copy splash bitmap header
 cp "$PROJECT_ROOT/platforms/fm1/firmware/splash_bitmap.h" firmware/src/splash_bitmap.h
 
+# Copy acoustic drum samples (for ACOUSTIC kit)
+cp "$PROJECT_ROOT/platforms/fm1/firmware/samples_acoustic.h" firmware/src/samples_acoustic.h
+cp "$PROJECT_ROOT/platforms/fm1/firmware/samples_acoustic.c" firmware/src/samples_acoustic.c
+
 # Update build.py to compile brdrum_fm1.c instead of dinghy.c
 if grep -q "brdrum_fm1.c" tools/build.py; then
     echo "build.py already configured for BR-DRUM"
