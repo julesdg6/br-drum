@@ -190,29 +190,35 @@ static void app_audio(int32_t *out, uint32_t n)
     /* Advance clock and sequencer FIRST (in audio time, not main loop time) */
     clock_audio(n);
     
-    /* Only advance sequencer if transport is running */
+    /* Only advance sequencer and trigger drums if transport is running */
     if (clk_run) {
         row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
-    }
-    
-    /* Trigger drums based on row sequencer output */
-    for (uint8_t k = 0; k < 10u; k++) {
-        if (row_seq_get_trigger(&row_seq, k)) {
-            uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
-            
-            /* Map row index to drum type */
-            switch (k) {
-            case 0: play_drum(DRUM_KICK, velocity); break;
-            case 1: play_drum(DRUM_SNARE, velocity); break;
-            case 2: play_drum(DRUM_HAT_CLOSED, velocity); break;
-            case 3: play_drum(DRUM_HAT_OPEN, velocity); break;
-            case 4: play_drum(DRUM_CLAP, velocity); break;
-            case 5: play_drum(DRUM_TOM_LOW, velocity); break;
-            case 6: play_drum(DRUM_TOM_MID, velocity); break;
-            case 7: play_drum(DRUM_TOM_HIGH, velocity); break;
-            case 8: play_drum(DRUM_RIM, velocity); break;
-            case 9: play_drum(DRUM_COWBELL, velocity); break;
+        
+        /* Trigger drums based on row sequencer output */
+        for (uint8_t k = 0; k < 10u; k++) {
+            if (row_seq_get_trigger(&row_seq, k)) {
+                uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
+                
+                /* Map row index to drum type */
+                switch (k) {
+                case 0: play_drum(DRUM_KICK, velocity); break;
+                case 1: play_drum(DRUM_SNARE, velocity); break;
+                case 2: play_drum(DRUM_HAT_CLOSED, velocity); break;
+                case 3: play_drum(DRUM_HAT_OPEN, velocity); break;
+                case 4: play_drum(DRUM_CLAP, velocity); break;
+                case 5: play_drum(DRUM_TOM_LOW, velocity); break;
+                case 6: play_drum(DRUM_TOM_MID, velocity); break;
+                case 7: play_drum(DRUM_TOM_HIGH, velocity); break;
+                case 8: play_drum(DRUM_RIM, velocity); break;
+                case 9: play_drum(DRUM_COWBELL, velocity); break;
+                }
             }
+        }
+    } else {
+        /* Transport stopped: silence all voices immediately */
+        for (v = 0; v < NV; v++) {
+            voices[v].active = 0;
+            voices[v].trigger = 0;
         }
     }
     
