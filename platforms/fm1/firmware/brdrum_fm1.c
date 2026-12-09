@@ -393,7 +393,6 @@ static void app_main(void)
 {
     uint32_t prev_keys = 0, k;
     int8_t octave_shift = 0;                   /* -2..+2 octaves */
-    uint32_t step_counter = 0;                /* For timing Grids steps */
     uint32_t samples_per_step = 0;            /* Cached: samples per step at current BPM */
     int bpm = 120;                            /* Default tempo */
     

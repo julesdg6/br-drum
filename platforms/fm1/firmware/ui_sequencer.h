@@ -13,7 +13,7 @@ typedef struct {
     int current_row;                              /* 0-9 */
     int current_mode;                             /* ROW_MODE_RANDOM, etc. */
     int editing_param;                            /* 0 = none, 1 = primary, 2 = secondary */
-    row_config_t row_configs[SEQUENCER_NUM_ROWS]; /* Per-row configuration */
+    row_state_t row_states[SEQUENCER_NUM_ROWS];   /* Per-row state (from row_sequencer.h) */
 } sequencer_state_t;
 
 void sequencer_init(sequencer_state_t* state);

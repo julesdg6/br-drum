@@ -3,7 +3,7 @@
 
 #include "ui_fx.h"
 #include "ui_common.h"
-#include "platform.c"  /* For lcd_*, draw_text_box, fm1_enc_take, etc. */
+#include "ui_theme.h"
 
 /* Effect names */
 static const char* EFFECT_NAMES[FX_NUM_EFFECTS] = {
@@ -207,7 +207,7 @@ void fx_draw(const fx_state_t* state)
     
     /* Draw parameter list based on current effect */
     int y = UI_HEADER_HEIGHT + 28;
-    const char** params = NULL;
+    const char** params = (const char**)0;
     int num_params = 0;
     
     switch (state->current_effect) {

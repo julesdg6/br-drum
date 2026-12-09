@@ -3,7 +3,7 @@
 
 #include "ui_kit_select.h"
 #include "ui_common.h"
-#include "platform.c"  /* For lcd_*, draw_text_box, fm1_enc_take, etc. */
+#include "ui_theme.h"
 
 /* Drum kit names (from SLOOP firmware reference) */
 static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {

@@ -3,7 +3,7 @@
 
 #include "ui_drum_editor.h"
 #include "ui_common.h"
-#include "platform.c"  /* For lcd_*, draw_text_box, fm1_enc_take, etc. */
+#include "ui_theme.h"
 
 /* Drum names */
 static const char* DRUM_NAMES[DRUM_EDITOR_NUM_DRUMS] = {

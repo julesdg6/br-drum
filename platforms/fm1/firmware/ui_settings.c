@@ -3,10 +3,10 @@
 
 #include "ui_settings.h"
 #include "ui_common.h"
-#include "platform.c"  /* For lcd_*, draw_text_box, fm1_enc_take, etc. */
+#include "ui_theme.h"
 
 /* Parameter names */
-static const char* PARAM_NAMES[SETTINGS_NUM_PARAMS] = {
+static const char* SETTINGS_PARAM_NAMES[SETTINGS_NUM_PARAMS] = {
     "MIDI CHANNEL",
     "CLOCK SYNC",
     "OUTPUT LEVEL",
@@ -123,7 +123,7 @@ void settings_draw(const settings_state_t* state)
         /* Draw parameter name and value */
         len = 0;
         buf[len++] = ' ';
-        for (const char* p = PARAM_NAMES[i]; *p && len < 24; ) {
+        for (const char* p = SETTINGS_PARAM_NAMES[i]; *p && len < 24; ) {
             buf[len++] = *p++;
         }
         buf[len++] = ':';

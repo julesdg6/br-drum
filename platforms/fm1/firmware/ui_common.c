@@ -6,7 +6,10 @@
  */
 
 #include "ui_common.h"
-#include "platform.c"  /* For lcd_*, draw_text_box, fm1_input_edges, etc. */
+#include "ui_theme.h"
+
+/* lcd_fill / draw_text_box are static in lcd.c / gfx.c, which platform.c includes
+ * into this same translation unit before the UI files — no extern declarations needed. */
 
 /* Page names for display */
 static const char* PAGE_NAMES[PAGE_COUNT] = {
@@ -127,10 +130,8 @@ void ui_draw_footer(const char* hints)
     /* Clear footer area */
     lcd_fill(0, y, 240, UI_FOOTER_HEIGHT, C_BLACK);
     
-    /* Draw separator line */
-    for (int x = 0; x < 240; x++) {
-        lcd_pixel(x, y, C_LINE);
-    }
+    /* Draw separator line (lcd_pixel does not exist in Dinghy; a 1px fill is the same thing) */
+    lcd_fill(0, y, 240, 1, C_LINE);
     
     /* Draw hints centered */
     draw_text_box(UI_MARGIN_X, y + 2, 240 - (2 * UI_MARGIN_X), &FONT_S, hints, C_DIM, 1);
