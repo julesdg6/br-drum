@@ -18,8 +18,6 @@ static uint32_t grids_prng_next(uint32_t* state)
 
 void grids_init(grids_pattern_generator_t* gen)
 {
-    uint8_t i, j, step, part;
-    
     /* Initialize state */
     gen->x = 64;  /* Center of map */
     gen->y = 64;
@@ -40,7 +38,7 @@ void grids_init(grids_pattern_generator_t* gen)
 
 void grids_generate_default_patterns(grids_pattern_generator_t* gen)
 {
-    uint8_t i, j, step, part;
+    uint8_t i, j, step;
     
     for (i = 0; i < GRIDS_MAP_SIZE; i++) {
         for (j = 0; j < GRIDS_MAP_SIZE; j++) {

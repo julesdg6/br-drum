@@ -57,9 +57,35 @@ static grids_pattern_generator_t grids_gen;     /* Grids state */
 #include "row_sequencer.h"
 static row_sequencer_t row_seq;                 /* Row sequencer state */
 
+/* ---- UI system ---- */
+#include "ui_common.h"
+static ui_state_t ui_state;                     /* UI state machine */
+
+/* ---- UI pages ---- */
+#include "ui_kit_select.h"
+static kit_select_state_t kit_select_state;    /* Kit selection page state */
+
+#include "ui_drum_editor.h"
+static drum_editor_state_t drum_editor_state;  /* Drum editor page state */
+
+#include "ui_sequencer.h"
+static sequencer_state_t sequencer_state;      /* Sequencer configuration page state */
+
+#include "ui_fx.h"
+static fx_state_t fx_state;                    /* Effects and sidechain page state */
+
+#include "ui_settings.h"
+static settings_state_t settings_state;        /* Settings page state */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
+#include "ui_common.c"
+#include "ui_kit_select.c"
+#include "ui_drum_editor.c"
+#include "ui_sequencer.c"
+#include "ui_fx.c"
+#include "ui_settings.c"
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
@@ -320,11 +346,53 @@ static void draw_splash(void)
     lcd_blit(0, 0, 240, 240, splash_bitmap);
 }
 
+/* Draw UI page based on current state */
+static void draw_ui_page(void)
+{
+    ui_page_t page = ui_get_current_page(&ui_state);
+    
+    switch (page) {
+    case PAGE_BOOT:
+        draw_splash();
+        break;
+        
+    case PAGE_PERFORMANCE:
+        /* Main performance view — drums playing */
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("BR-DRUM", 1, 1);
+        ui_draw_footer("PLAY:START/STOP REC:RECORD");
+        break;
+        
+    case PAGE_KIT_SELECT:
+        kit_select_draw(&kit_select_state);
+        break;
+        
+    case PAGE_DRUM_EDITOR:
+        drum_editor_draw(&drum_editor_state);
+        break;
+        
+    case PAGE_SEQUENCER:
+        sequencer_draw(&sequencer_state);
+        break;
+        
+    case PAGE_FX:
+        fx_draw(&fx_state);
+        break;
+        
+    case PAGE_SETTINGS:
+        settings_draw(&settings_state);
+        break;
+        
+    default:
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        break;
+    }
+}
+
 static void app_main(void)
 {
     uint32_t prev_keys = 0, k;
     int8_t octave_shift = 0;                   /* -2..+2 octaves */
-    uint32_t step_counter = 0;                /* For timing Grids steps */
     uint32_t samples_per_step = 0;            /* Cached: samples per step at current BPM */
     int bpm = 120;                            /* Default tempo */
     
@@ -336,6 +404,16 @@ static void app_main(void)
     
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
+    
+    /* Initialize UI system */
+    ui_init(&ui_state);
+    
+    /* Initialize UI pages */
+    kit_select_init(&kit_select_state);
+    drum_editor_init(&drum_editor_state);
+    sequencer_init(&sequencer_state);
+    fx_init(&fx_state);
+    settings_init(&settings_state);
     
     for (;;) {
         uint32_t keys, down, rel;
@@ -390,6 +468,9 @@ static void app_main(void)
         
         /* Buttons */
         uint32_t btn_edges = fm1_input_edges(&rel);
+        
+        /* Handle UI navigation */
+        ui_handle_input(&ui_state, btn_edges, &rel);
         
         if (btn_edges & (1u << BTN_OCT_DOWN) && octave_shift > -2) {
             octave_shift--;
@@ -464,24 +545,79 @@ static void app_main(void)
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            int8_t x = grids_gen.x;
-            x += (e > 0) ? 2 : -2;
-            if (x < 0) x = 0;
-            if (x > 127) x = 127;
-            grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+            /* If on kit select page, use knob for scrolling */
+            if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
+                kit_select_handle_input(&kit_select_state, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+                /* Drum editor: knob 1 selects drum */
+                drum_editor_handle_input(&drum_editor_state, 0, e, 0, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
+                /* Sequencer: knob 1 selects row */
+                sequencer_handle_input(&sequencer_state, 0, e, 0, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
+                /* FX: knob 1 selects effect */
+                fx_handle_input(&fx_state, 0, e, 0, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
+                /* Settings: knob 1 selects parameter */
+                settings_handle_input(&settings_state, 0, e, 0, 0);
+            } else {
+                /* Otherwise, control Grids X position */
+                int8_t x = grids_gen.x;
+                x += (e > 0) ? 2 : -2;
+                if (x < 0) x = 0;
+                if (x > 127) x = 127;
+                grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+            }
         }
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            int8_t y = grids_gen.y;
-            y += (e > 0) ? 2 : -2;
-            if (y < 0) y = 0;
-            if (y > 127) y = 127;
-            grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
+            /* If on drum editor, sequencer, FX, or settings page, use knob for parameter/mode selection */
+            if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+                drum_editor_handle_input(&drum_editor_state, 0, 0, e, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
+                /* Sequencer: knob 2 cycles through modes */
+                sequencer_handle_input(&sequencer_state, 0, 0, e, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
+                /* FX: knob 2 selects parameter within effect */
+                fx_handle_input(&fx_state, 0, 0, e, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
+                /* Settings: knob 2 cycles through enum values */
+                settings_handle_input(&settings_state, 0, 0, e, 0);
+            } else {
+                /* Otherwise, control Grids Y position */
+                int8_t y = grids_gen.y;
+                y += (e > 0) ? 2 : -2;
+                if (y < 0) y = 0;
+                if (y > 127) y = 127;
+                grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
+            }
+        }
+        
+        e = fm1_enc_take(ENC_KNOB3);
+        if (e != 0) {
+            /* Drum editor, sequencer, FX, or settings: knob 3 adjusts parameter value */
+            if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+                drum_editor_handle_input(&drum_editor_state, 0, 0, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
+                /* Sequencer: knob 3 adjusts mode-specific parameter */
+                sequencer_handle_input(&sequencer_state, 0, 0, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
+                /* FX: knob 3 adjusts parameter value */
+                fx_handle_input(&fx_state, 0, 0, 0, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
+                /* Settings: knob 3 adjusts numeric parameter value */
+                settings_handle_input(&settings_state, 0, 0, 0, e);
+            }
         }
         
         /* MIDI in: notes from USB or TRS jack */
         midi_poll(0);
+        
+        /* Draw current UI page (only when not playing drums) */
+        if (ui_get_current_page(&ui_state) != PAGE_PERFORMANCE) {
+            draw_ui_page();
+        }
         
         /* LEDs: light up keys that are sounding (placeholder) */
         for (k = 0; k < 27u; k++) {
