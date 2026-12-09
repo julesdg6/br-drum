@@ -118,6 +118,28 @@ enum {
     DRUM_COWBELL = 9
 };
 
+/* Simple one-pole low-pass filter for smoother sounds */
+typedef struct {
+    int32_t state;  /* Filter state (Q15) */
+} lpf_t;
+
+static inline int32_t lpf_process(lpf_t* f, int32_t input, uint16_t cutoff)
+{
+    /* cutoff: 0..32767 where higher = more high-frequency content retained */
+    /* Simple one-pole: y[n] = alpha * x[n] + (1-alpha) * y[n-1] */
+    /* alpha = cutoff / 32768, implemented as fixed-point shift */
+    int32_t diff = input - f->state;
+    f->state += (diff * cutoff) >> 15;
+    return f->state;
+}
+
+/* High-pass filter for hats/cymbals (subtract low-passed from original) */
+static inline int32_t hpf_process(lpf_t* f, int32_t input, uint16_t cutoff)
+{
+    int32_t lp = lpf_process(f, input, cutoff);
+    return input - lp;
+}
+
 /* Voice state: one per drum type, fixed allocation (no malloc) */
 typedef struct {
     volatile uint32_t trigger;                 /* set by main loop when a note comes in */
@@ -129,9 +151,12 @@ typedef struct {
     uint8_t type;                              /* which drum */
     
     /* Sample playback fields (for ACOUSTIC kit) */
-    const int16_t* sample_data;                /* pointer to embedded sample array, NULL for synthesis */
+    const int16_t* sample_data;                /* pointer to embedded sample array, 0 for synthesis */
     uint32_t sample_len;                       /* length of sample in frames */
     uint32_t sample_pos;                       /* current position in sample */
+    
+    /* Filter state for improved synthesis */
+    lpf_t lpf;                                 /* Low-pass filter state */
 } voice_t;
 
 static voice_t voices[NV];                     /* static allocation, zeroed at boot */
@@ -276,27 +301,50 @@ static void app_audio(int32_t *out, uint32_t n)
                 /* Synthesis path: frequency and envelope depend on drum type */
                 switch (voice->type) {
             case DRUM_KICK:
-                /* Sine sweep: 150 Hz down to 50 Hz over 100 ms */
+                /* Improved kick: sine sweep + click transient + LPF for body */
                 freq_inc = 150u * 4294967296u / FS_LOCAL;
                 if (voice->env_phase > FS_LOCAL / 10u) {
                     freq_inc = 50u * 4294967296u / FS_LOCAL;
                 }
                 voice->phase += freq_inc;
                 sample = sine(voice->phase);
+                
+                /* Add click transient at attack (first 5ms) */
+                if (voice->env_phase < FS_LOCAL / 200u) {
+                    sample += noise_next() >> 2;
+                }
+                
+                /* Low-pass filter for warmth/body */
+                sample = lpf_process(&voice->lpf, sample, 8000);
                 break;
                 
-            case DRUM_SNARE:
-                /* Noise + 180 Hz triangle */
+            case DRUM_SNARE: {
+                /* Improved snare: band-passed noise + tuned body */
                 freq_inc = 180u * 4294967296u / FS_LOCAL;
                 voice->phase += freq_inc;
-                sample = (triangle(voice->phase) + noise_next()) >> 1;
+                
+                /* Body tone (triangle) filtered to remove harshness */
+                int32_t body = triangle(voice->phase);
+                body = lpf_process(&voice->lpf, body, 12000);
+                
+                /* Noise component with some filtering */
+                int32_t noise_comp = noise_next();
+                noise_comp = (noise_comp * 3) >> 2;  /* Reduce noise level slightly */
+                
+                sample = (body + noise_comp) >> 1;
                 break;
+            }
                 
             case DRUM_HAT_CLOSED:
-            case DRUM_HAT_OPEN:
-                /* High-passed noise (just noise for now, a real HPF would be better) */
-                sample = noise_next();
+            case DRUM_HAT_OPEN: {
+                /* Improved hats: high-passed noise for metallic character */
+                int32_t raw_noise = noise_next();
+                sample = hpf_process(&voice->lpf, raw_noise, 20000);
+                
+                /* Add slight resonance by mixing in a bit of the original */
+                sample = (sample * 3 + raw_noise) >> 2;
                 break;
+            }
                 
             case DRUM_CLAP:
                 /* Band-passed noise bursts (just noise for now) */
