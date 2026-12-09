@@ -12,16 +12,18 @@ cd "$REPO_ROOT"
 
 # Get version from git: prefer tags, fall back to commit count
 if git describe --tags --abbrev=0 >/dev/null 2>&1; then
-    VERSION=$(git describe --tags --abbrev=0)
+    # Use full git describe output (e.g., v0.2.2-11-g37e456b) for precise tracking
+    VERSION=$(git describe --tags)
 else
     # No tags: use v0.<commit-count> as fallback
     COMMIT_COUNT=$(git rev-list --count HEAD)
     VERSION="v0.${COMMIT_COUNT}"
 fi
 
-# Also get short commit hash for display
+# Extract just the tag part for display (e.g., v0.2.2 from v0.2.2-11-g37e456b)
+TAG_ONLY=$(echo "$VERSION" | sed 's/-.*//')
 SHORT_HASH=$(git rev-parse --short HEAD)
-FULL_VERSION="${VERSION}-${SHORT_HASH}"
+FULL_VERSION="${TAG_ONLY}-${SHORT_HASH}"
 
 echo "Updating version to: $FULL_VERSION"
 
