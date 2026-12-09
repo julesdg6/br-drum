@@ -89,6 +89,8 @@ static settings_state_t settings_state;        /* Settings page state */
 
 /* ---- the sound (runs in the audio ISR: keep it short, no flash, no screen) ---- */
 
+static void play_drum(uint8_t type, uint8_t velocity);  /* forward declaration for app_audio */
+
 #define NV 8u                                   /* voices (one per drum type, polyphony 1 each) */
 #define FS_LOCAL 44100u                        /* sample rate (platform.c defines FS too, but be explicit) */
 
@@ -185,7 +187,30 @@ static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t v, i;
     
-    clock_audio(n);                         /* the transport first: its ticks for this block */
+    /* Advance clock and sequencer FIRST (in audio time, not main loop time) */
+    clock_audio(n);
+    row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
+    
+    /* Trigger drums based on row sequencer output */
+    for (uint8_t k = 0; k < 10u; k++) {
+        if (row_seq_get_trigger(&row_seq, k)) {
+            uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
+            
+            /* Map row index to drum type */
+            switch (k) {
+            case 0: play_drum(DRUM_KICK, velocity); break;
+            case 1: play_drum(DRUM_SNARE, velocity); break;
+            case 2: play_drum(DRUM_HAT_CLOSED, velocity); break;
+            case 3: play_drum(DRUM_HAT_OPEN, velocity); break;
+            case 4: play_drum(DRUM_CLAP, velocity); break;
+            case 5: play_drum(DRUM_TOM_LOW, velocity); break;
+            case 6: play_drum(DRUM_TOM_MID, velocity); break;
+            case 7: play_drum(DRUM_TOM_HIGH, velocity); break;
+            case 8: play_drum(DRUM_RIM, velocity); break;
+            case 9: play_drum(DRUM_COWBELL, velocity); break;
+            }
+        }
+    }
     
     for (v = 0; v < NV; v++) {
         voice_t *voice = &voices[v];
@@ -422,34 +447,7 @@ static void app_main(void)
         platform_poll();                       /* watchdog, USB, MASTER knob */
         clock_poll();                         /* MIDI clock sync */
         
-        /* Calculate samples per step: (60 / bpm) * sample_rate / 8 (eighth notes) */
-        if (samples_per_step == 0) {
-            samples_per_step = (44100 * 60) / (bpm * 8);
-        }
-        
-        /* Advance row sequencer (handles all modes: random, euclidean, grids, midi) */
-        row_seq_tick(&row_seq, 64);  /* Process 64 samples per loop iteration */
-        
-        /* Trigger drums based on row sequencer output */
-        for (k = 0; k < 10u; k++) {
-            if (row_seq_get_trigger(&row_seq, k)) {
-                uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
-                
-                /* Map row index to drum type */
-                switch (k) {
-                case 0: play_drum(DRUM_KICK, velocity); break;
-                case 1: play_drum(DRUM_SNARE, velocity); break;
-                case 2: play_drum(DRUM_HAT_CLOSED, velocity); break;
-                case 3: play_drum(DRUM_HAT_OPEN, velocity); break;
-                case 4: play_drum(DRUM_CLAP, velocity); break;
-                case 5: play_drum(DRUM_TOM_LOW, velocity); break;
-                case 6: play_drum(DRUM_TOM_MID, velocity); break;
-                case 7: play_drum(DRUM_TOM_HIGH, velocity); break;
-                case 8: play_drum(DRUM_RIM, velocity); break;
-                case 9: play_drum(DRUM_COWBELL, velocity); break;
-                }
-            }
-        }
+        /* Sequencer now runs in audio ISR (app_audio), not here */
         
         /* Panel keys: F3..G5 (bit 0..26) trigger drums */
         keys = fm1_in.notes;
