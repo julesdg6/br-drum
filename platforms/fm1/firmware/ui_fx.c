@@ -201,11 +201,11 @@ void fx_draw(const fx_state_t* state)
     /* Draw header */
     ui_draw_header("EFFECTS", 1, 1);
     
-    /* Draw current effect name */
+    /* Draw current effect name prominently */
     draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), 
                   &FONT_L, EFFECT_NAMES[state->current_effect], C_HI, 1);
     
-    /* Draw parameter list based on current effect */
+    /* Draw parameter list based on current effect with better visual hierarchy */
     int y = UI_HEADER_HEIGHT + 28;
     const char** params = (const char**)0;
     int num_params = 0;
@@ -290,7 +290,7 @@ void fx_draw(const fx_state_t* state)
         ui_draw_list_item(y + (i * UI_ROW_HEIGHT), buf, selected);
     }
     
-    /* Draw editing indicator */
+    /* Draw editing indicator with clear visual feedback */
     if (state->editing) {
         draw_text_box(240 - 60, UI_HEADER_HEIGHT + 4, 60, &FONT_S, "EDITING", C_AMB, 2);
     }
