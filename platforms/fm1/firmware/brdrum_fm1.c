@@ -77,6 +77,10 @@ static fx_state_t fx_state;                    /* Effects and sidechain page sta
 #include "ui_settings.h"
 static settings_state_t settings_state;        /* Settings page state */
 
+/* DEBUG: Audio diagnostic counters (visible on PERFORMANCE page) */
+uint32_t debug_call_count_ext = 0;
+uint32_t debug_trigger_count_ext = 0;
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
@@ -693,6 +697,9 @@ static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t v, i;
     
+    /* DEBUG: Track audio callback invocation and clock state */
+    debug_call_count_ext++;
+    
     /* Advance clock and sequencer FIRST (in audio time, not main loop time) */
     clock_audio(n);
     
@@ -703,6 +710,7 @@ static void app_audio(int32_t *out, uint32_t n)
         /* Trigger drums based on row sequencer output */
         for (uint8_t k = 0; k < 10u; k++) {
             if (row_seq_get_trigger(&row_seq, k)) {
+                debug_trigger_count_ext++;
                 uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
                 
                 /* Map row index to drum type */
@@ -947,6 +955,17 @@ static void draw_ui_page(void)
         buf[len++] = '0' + (row_seq_get_step(&row_seq) % 10);
         buf[len] = 0;
         draw_text_box(UI_MARGIN_X, step_y + 20, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_GRAY, 1);
+        
+        /* DEBUG: Show audio callback and trigger counters */
+        extern uint32_t debug_call_count_ext;
+        extern uint32_t debug_trigger_count_ext;
+        len = 0;
+        buf[len++] = 'A'; buf[len++] = ':'; 
+        for (int i = 7; i >= 0; i--) { buf[len++] = '0' + ((debug_call_count_ext >> (i * 4)) & 0xF); }
+        buf[len++] = ' '; buf[len++] = 'T'; buf[len++] = ':';
+        for (int i = 7; i >= 0; i--) { buf[len++] = '0' + ((debug_trigger_count_ext >> (i * 4)) & 0xF); }
+        buf[len] = 0;
+        draw_text_box(UI_MARGIN_X, 200, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 1);
         
         ui_draw_footer("PLAY:START/STOP REC:RECORD");
         break;
