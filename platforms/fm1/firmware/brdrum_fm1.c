@@ -276,6 +276,8 @@ static void app_audio(int32_t *out, uint32_t n)
             voice->phase = 0;
             voice->env_phase = 0;
             voice->amp = 32767;
+            /* Reset sample playback position for new trigger */
+            voice->sample_pos = 0;
         }
         
         if (!voice->active)
