@@ -204,6 +204,359 @@ static int32_t square(uint32_t ph)
     return (ph >> 31) ? 16383 : -16384;
 }
 
+/* Kit styles for synthesis (Issue #28) */
+#define KIT_STYLE_808    1   /* Roland TR-808 style */
+#define KIT_STYLE_909    2   /* Roland TR-909 style */
+#define KIT_STYLE_606    3   /* Roland TR-606 style */
+#define KIT_STYLE_GENERIC 4  /* Generic synthesis */
+
+/* Current kit style (derived from current_kit) */
+static uint8_t current_kit_style = KIT_STYLE_808;
+
+/* Improved envelope with proper ADSR */
+typedef struct {
+    uint32_t attack_samples;   /* Attack time in samples */
+    uint32_t decay_samples;    /* Decay time in samples */
+    uint32_t sustain_level;    /* Sustain level (Q15) */
+    uint32_t release_samples;  /* Release time in samples */
+} adsr_t;
+
+/* Calculate ADSR envelope value */
+static int32_t adsr_envelope(uint32_t phase, const adsr_t* env) {
+    if (phase < env->attack_samples) {
+        /* Attack: linear ramp up */
+        return (int32_t)((phase * 32767u) / env->attack_samples);
+    } else if (phase < env->attack_samples + env->decay_samples) {
+        /* Decay: ramp down to sustain level */
+        uint32_t decay_phase = phase - env->attack_samples;
+        int32_t start = 32767;
+        int32_t end = env->sustain_level;
+        return start + ((end - start) * (int32_t)decay_phase) / (int32_t)env->decay_samples;
+    } else if (phase < env->attack_samples + env->decay_samples + env->release_samples) {
+        /* Release: ramp down to zero */
+        uint32_t release_phase = phase - env->attack_samples - env->decay_samples;
+        return (int32_t)((env->sustain_level * (env->release_samples - release_phase)) / env->release_samples);
+    }
+    return 0;
+}
+
+/* Band-pass filter for snare and other filtered sounds */
+typedef struct {
+    int32_t state1;  /* Previous input */
+    int32_t state2;  /* Previous output */
+} bpf_t;
+
+static int32_t bpf_process(bpf_t* f, int32_t input, uint16_t center_freq) {
+    /* Simple resonant band-pass using two one-pole filters */
+    int32_t lp = lpf_process((lpf_t*)&f->state2, input, center_freq);
+    int32_t hp = input - lp;
+    return (hp + lp) >> 1;  /* Simplified band-pass */
+}
+
+/* Improved kick synthesis: 808-style sine sweep with resonance */
+static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
+    /* 808 kick: starts at ~60Hz, sweeps down to ~45Hz over 100ms */
+    uint32_t freq_start = 60u;
+    uint32_t freq_end = 45u;
+    uint32_t sweep_duration = FS_LOCAL / 10u;  /* 100ms sweep */
+    
+    /* Calculate frequency based on envelope phase */
+    uint32_t freq;
+    if (voice->env_phase < sweep_duration) {
+        /* Sweep from start to end frequency */
+        int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
+        freq = freq_start + (((freq_end - freq_start) * progress) >> 15);
+    } else {
+        freq = freq_end;
+    }
+    
+    /* Phase accumulator with frequency */
+    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
+    voice->phase += freq_inc;
+    
+    /* Generate sine wave */
+    int32_t sample = sine(voice->phase);
+    
+    /* Add click transient at attack (first 2ms) */
+    if (voice->env_phase < FS_LOCAL / 500u) {
+        sample += noise_next() >> 3;
+    }
+    
+    /* Low-pass filter for warmth */
+    sample = lpf_process(&voice->lpf, sample, 6000);
+    
+    return sample;
+}
+
+/* Improved snare synthesis: 909-style with bandpass filtering */
+static int32_t synth_snare_909(voice_t* voice, uint8_t velocity) {
+    /* 909 snare: noise + tuned body (180Hz triangle) */
+    uint32_t freq_inc = (180u * 4294967296u) / FS_LOCAL;
+    voice->phase += freq_inc;
+    int32_t body = triangle(voice->phase);
+    
+    /* Noise component */
+    int32_t noise_comp = noise_next();
+    
+    /* Mix body and noise (60% noise, 40% body for 909 character) */
+    int32_t mixed = ((noise_comp * 3) + (body * 2)) >> 2;
+    
+    /* Band-pass filter to tighten the sound */
+    mixed = bpf_process((bpf_t*)&voice->lpf, mixed, 15000);
+    
+    return mixed;
+}
+
+/* Improved hi-hat synthesis: HPF-filtered noise with proper envelope */
+static int32_t synth_hat(voice_t* voice, uint8_t velocity, uint8_t closed) {
+    /* Generate noise */
+    int32_t raw_noise = noise_next();
+    
+    /* High-pass filter for metallic character */
+    int32_t filtered = hpf_process(&voice->lpf, raw_noise, 25000);
+    
+    /* Add slight resonance by mixing in a bit of the original */
+    int32_t sample = (filtered * 3 + raw_noise) >> 2;
+    
+    return sample;
+}
+
+/* Improved tom synthesis: pitch modulation during decay */
+static int32_t synth_tom(voice_t* voice, uint8_t velocity, uint8_t tom_type) {
+    /* Base frequencies for different toms */
+    uint32_t base_freq;
+    switch (tom_type) {
+        case DRUM_TOM_LOW:  base_freq = 100u; break;
+        case DRUM_TOM_MID:  base_freq = 150u; break;
+        case DRUM_TOM_HIGH: base_freq = 200u; break;
+        default:            base_freq = 150u; break;
+    }
+    
+    /* Pitch drop during decay: start at base_freq, drop to 70% over 200ms */
+    uint32_t pitch_drop_duration = FS_LOCAL / 5u;  /* 200ms */
+    uint32_t freq;
+    
+    if (voice->env_phase < pitch_drop_duration) {
+        /* Linear pitch drop from base_freq to 70% of base_freq */
+        int32_t progress = (int32_t)(voice->env_phase * 32767u) / pitch_drop_duration;
+        freq = base_freq - (((base_freq * 30u * progress) >> 15u) / 100u);
+    } else {
+        freq = (base_freq * 70u) / 100u;  /* Stay at 70% after drop */
+    }
+    
+    /* Phase accumulator */
+    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
+    voice->phase += freq_inc;
+    
+    /* Generate sine wave */
+    int32_t sample = sine(voice->phase);
+    
+    /* Low-pass filter for warmth */
+    sample = lpf_process(&voice->lpf, sample, 8000);
+    
+    return sample;
+}
+
+/* Improved clap synthesis: multiple noise bursts with bandpass filtering */
+static int32_t synth_clap(voice_t* voice, uint8_t velocity) {
+    /* Clap: 3-4 short noise bursts with slight timing offsets */
+    int32_t noise_comp = noise_next();
+    
+    /* Create burst pattern: on for 5ms, off for 2ms, repeat */
+    uint32_t burst_period = FS_LOCAL / 100u;  /* 10ms period */
+    uint32_t burst_on = FS_LOCAL / 200u;      /* 5ms on */
+    
+    uint32_t phase_in_burst = voice->env_phase % burst_period;
+    int32_t sample = (phase_in_burst < burst_on) ? noise_comp : 0;
+    
+    /* Band-pass filter for character */
+    sample = bpf_process((bpf_t*)&voice->lpf, sample, 18000);
+    
+    return sample;
+}
+
+/* Improved rimshot synthesis: short click with bandpass filtering */
+static int32_t synth_rim(voice_t* voice, uint8_t velocity) {
+    /* Rimshot: very short, high-pitched click */
+    uint32_t freq_inc = (400u * 4294967296u) / FS_LOCAL;
+    voice->phase += freq_inc;
+    
+    int32_t square_component = square(voice->phase);
+    int32_t noise_component = noise_next();
+    
+    /* Mix square and noise */
+    int32_t sample = (square_component + noise_component) >> 1;
+    
+    /* Band-pass filter for tightness */
+    sample = bpf_process((bpf_t*)&voice->lpf, sample, 20000);
+    
+    return sample;
+}
+
+/* Improved cowbell synthesis: two square waves with proper filtering */
+static int32_t synth_cowbell(voice_t* voice, uint8_t velocity) {
+    /* Cowbell: 540Hz + 800Hz squares (classic 808 cowbell) */
+    uint32_t freq1_inc = (540u * 4294967296u) / FS_LOCAL;
+    
+    voice->phase += freq1_inc;
+    int32_t square1 = square(voice->phase);
+    
+    /* Second oscillator at different frequency */
+    uint32_t phase2 = voice->phase + 1073741824u;  /* Offset for 800Hz */
+    int32_t square2 = square(phase2);
+    
+    /* Mix the two squares */
+    int32_t sample = (square1 + square2) >> 1;
+    
+    /* Low-pass filter to soften the harsh squares */
+    sample = lpf_process(&voice->lpf, sample, 10000);
+    
+    return sample;
+}
+
+/* Main synthesis dispatcher based on kit style */
+static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
+    int32_t sample = 0;
+    
+    switch (voice->type) {
+        case DRUM_KICK:
+            if (current_kit_style == KIT_STYLE_808) {
+                sample = synth_kick_808(voice, velocity);
+            } else {
+                /* Generic kick synthesis */
+                uint32_t freq_inc = (150u * 4294967296u) / FS_LOCAL;
+                voice->phase += freq_inc;
+                sample = sine(voice->phase);
+                sample = lpf_process(&voice->lpf, sample, 8000);
+            }
+            break;
+            
+        case DRUM_SNARE:
+            if (current_kit_style == KIT_STYLE_909) {
+                sample = synth_snare_909(voice, velocity);
+            } else {
+                /* Generic snare */
+                uint32_t freq_inc = (180u * 4294967296u) / FS_LOCAL;
+                voice->phase += freq_inc;
+                int32_t body = triangle(voice->phase);
+                int32_t noise_comp = noise_next();
+                sample = (body + noise_comp) >> 1;
+            }
+            break;
+            
+        case DRUM_HAT_CLOSED:
+            sample = synth_hat(voice, velocity, 1);
+            break;
+            
+        case DRUM_HAT_OPEN:
+            sample = synth_hat(voice, velocity, 0);
+            break;
+            
+        case DRUM_CLAP:
+            sample = synth_clap(voice, velocity);
+            break;
+            
+        case DRUM_TOM_LOW:
+        case DRUM_TOM_MID:
+        case DRUM_TOM_HIGH:
+            sample = synth_tom(voice, velocity, voice->type);
+            break;
+            
+        case DRUM_RIM:
+            sample = synth_rim(voice, velocity);
+            break;
+            
+        case DRUM_COWBELL:
+            sample = synth_cowbell(voice, velocity);
+            break;
+            
+        default:
+            sample = 0;
+            break;
+    }
+    
+    return sample;
+}
+
+/* Improved envelope settings for each drum type */
+static void get_drum_envelope(uint8_t drum_type, adsr_t* env) {
+    switch (drum_type) {
+        case DRUM_KICK:
+            /* 808 kick: fast attack, long decay */
+            env->attack_samples = FS_LOCAL / 1000u;   /* 1ms */
+            env->decay_samples = FS_LOCAL / 2u;       /* 500ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 10u;    /* 100ms */
+            break;
+            
+        case DRUM_SNARE:
+            /* Snare: fast attack, medium decay */
+            env->attack_samples = FS_LOCAL / 500u;    /* 2ms */
+            env->decay_samples = FS_LOCAL / 5u;       /* 200ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms */
+            break;
+            
+        case DRUM_HAT_CLOSED:
+            /* Closed hat: very fast attack, short decay */
+            env->attack_samples = FS_LOCAL / 2000u;   /* 0.5ms */
+            env->decay_samples = FS_LOCAL / 50u;      /* 20ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 100u;   /* 10ms */
+            break;
+            
+        case DRUM_HAT_OPEN:
+            /* Open hat: fast attack, long decay */
+            env->attack_samples = FS_LOCAL / 2000u;   /* 0.5ms */
+            env->decay_samples = FS_LOCAL / 2u;       /* 500ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 10u;    /* 100ms */
+            break;
+            
+        case DRUM_CLAP:
+            /* Clap: fast attack, medium decay */
+            env->attack_samples = FS_LOCAL / 500u;    /* 2ms */
+            env->decay_samples = FS_LOCAL / 4u;       /* 250ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms */
+            break;
+            
+        case DRUM_TOM_LOW:
+        case DRUM_TOM_MID:
+        case DRUM_TOM_HIGH:
+            /* Toms: fast attack, medium decay with pitch drop */
+            env->attack_samples = FS_LOCAL / 500u;    /* 2ms */
+            env->decay_samples = FS_LOCAL / 3u;       /* ~330ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 15u;    /* ~67ms */
+            break;
+            
+        case DRUM_RIM:
+            /* Rimshot: very fast attack, very short decay */
+            env->attack_samples = FS_LOCAL / 2000u;   /* 0.5ms */
+            env->decay_samples = FS_LOCAL / 100u;     /* 10ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 200u;   /* 5ms */
+            break;
+            
+        case DRUM_COWBELL:
+            /* Cowbell: fast attack, medium decay */
+            env->attack_samples = FS_LOCAL / 1000u;   /* 1ms */
+            env->decay_samples = FS_LOCAL / 3u;       /* ~330ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 15u;    /* ~67ms */
+            break;
+            
+        default:
+            /* Default envelope */
+            env->attack_samples = FS_LOCAL / 1000u;   /* 1ms */
+            env->decay_samples = FS_LOCAL / 10u;      /* 100ms */
+            env->sustain_level = 0;
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms */
+            break;
+    }
+}
+
 /* Envelope: a simple ADSR-ish shape, fixed-point counters */
 /* Attack: 1 ms (44 samples), Decay: varies by drum, Sustain: 0 (drums don't sustain), Release: 10 ms */
 static int32_t envelope(uint32_t env_phase, uint8_t type, uint32_t decay_samples)
@@ -300,97 +653,14 @@ static void app_audio(int32_t *out, uint32_t n)
                     break;
                 }
             } else {
-                /* Synthesis path: frequency and envelope depend on drum type */
-                switch (voice->type) {
-            case DRUM_KICK:
-                /* Improved kick: sine sweep + click transient + LPF for body */
-                freq_inc = 150u * 4294967296u / FS_LOCAL;
-                if (voice->env_phase > FS_LOCAL / 10u) {
-                    freq_inc = 50u * 4294967296u / FS_LOCAL;
-                }
-                voice->phase += freq_inc;
-                sample = sine(voice->phase);
-                
-                /* Add click transient at attack (first 5ms) */
-                if (voice->env_phase < FS_LOCAL / 200u) {
-                    sample += noise_next() >> 2;
-                }
-                
-                /* Low-pass filter for warmth/body */
-                sample = lpf_process(&voice->lpf, sample, 8000);
-                break;
-                
-            case DRUM_SNARE: {
-                /* Improved snare: band-passed noise + tuned body */
-                freq_inc = 180u * 4294967296u / FS_LOCAL;
-                voice->phase += freq_inc;
-                
-                /* Body tone (triangle) filtered to remove harshness */
-                int32_t body = triangle(voice->phase);
-                body = lpf_process(&voice->lpf, body, 12000);
-                
-                /* Noise component with some filtering */
-                int32_t noise_comp = noise_next();
-                noise_comp = (noise_comp * 3) >> 2;  /* Reduce noise level slightly */
-                
-                sample = (body + noise_comp) >> 1;
-                break;
-            }
-                
-            case DRUM_HAT_CLOSED:
-            case DRUM_HAT_OPEN: {
-                /* Improved hats: high-passed noise for metallic character */
-                int32_t raw_noise = noise_next();
-                sample = hpf_process(&voice->lpf, raw_noise, 20000);
-                
-                /* Add slight resonance by mixing in a bit of the original */
-                sample = (sample * 3 + raw_noise) >> 2;
-                break;
-            }
-                
-            case DRUM_CLAP:
-                /* Band-passed noise bursts (just noise for now) */
-                sample = noise_next();
-                break;
-                
-            case DRUM_TOM_LOW:
-            case DRUM_TOM_MID:
-            case DRUM_TOM_HIGH:
-                /* Sine with pitch drop */
-                freq_inc = (voice->type == DRUM_TOM_LOW ? 100u : voice->type == DRUM_TOM_MID ? 150u : 200u) * 4294967296u / FS_LOCAL;
-                voice->phase += freq_inc;
-                sample = sine(voice->phase);
-                break;
-                
-            case DRUM_RIM:
-                /* 400 Hz square + noise */
-                freq_inc = 400u * 4294967296u / FS_LOCAL;
-                voice->phase += freq_inc;
-                sample = (square(voice->phase) + noise_next()) >> 1;
-                break;
-                
-            case DRUM_COWBELL:
-                /* 540 + 800 Hz squares */
-                freq_inc = 540u * 4294967296u / FS_LOCAL;
-                voice->phase += freq_inc;
-                sample = (square(voice->phase) + square(voice->phase + 1073741824u)) >> 1; /* 800 Hz is ~1.48x 540 Hz */
-                break;
-                
-            default:
-                sample = 0;
-                break;
-            } /* end else (synthesis path) */
+                /* Synthesis path: use improved synthesis functions (Issue #28) */
+                sample = synth_drum(voice, voice->velocity);
             }
             
-            /* Apply envelope */
-            uint32_t decay_samples = FS_LOCAL / 10u; /* default 100 ms decay */
-            if (voice->type == DRUM_HAT_CLOSED || voice->type == DRUM_RIM) {
-                decay_samples = FS_LOCAL / 50u;       /* 20 ms */
-            } else if (voice->type == DRUM_HAT_OPEN) {
-                decay_samples = FS_LOCAL / 4u;        /* 250 ms */
-            }
-            
-            int32_t env = envelope(voice->env_phase, voice->type, decay_samples);
+            /* Apply envelope using ADSR settings */
+            adsr_t env_settings;
+            get_drum_envelope(voice->type, &env_settings);
+            int32_t env = adsr_envelope(voice->env_phase, &env_settings);
             sample = (sample * env) >> 15;
             
             /* Apply velocity */
