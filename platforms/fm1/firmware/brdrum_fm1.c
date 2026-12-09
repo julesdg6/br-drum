@@ -615,6 +615,19 @@ static void app_main(void)
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
     
+    /* Set up a simple demo pattern: kick on 1 and 3, snare on 2 and 4 */
+    /* Use EUCLIDEAN mode for rows 0 (kick) and 1 (snare) */
+    row_seq_set_mode(&row_seq, 0, ROW_MODE_EUCLIDEAN);  /* Kick row */
+    row_seq_set_euclidean(&row_seq, 0, 4);               /* 4 pulses per 16 steps = every 4th step */
+    row_seq_set_enabled(&row_seq, 0, 1);                 /* Enable kick row */
+    
+    row_seq_set_mode(&row_seq, 1, ROW_MODE_EUCLIDEAN);  /* Snare row */
+    row_seq_set_euclidean(&row_seq, 1, 4);               /* Same rhythm */
+    row_seq_set_enabled(&row_seq, 1, 1);                 /* Enable snare row */
+    
+    /* Set BPM to 120 for reasonable tempo */
+    row_seq_set_bpm(&row_seq, 120);
+    
     /* Initialize UI system */
     ui_init(&ui_state);
     
