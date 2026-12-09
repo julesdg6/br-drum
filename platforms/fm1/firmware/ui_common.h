@@ -53,6 +53,16 @@ void ui_draw_param(int y, const char* label, int value, int min, int max);
 void ui_draw_list_item(int y, const char* text, int selected);
 void ui_draw_slider(int y, const char* label, int value, int min, int max);
 
+/* New professional UI components */
+void ui_draw_step_grid(int x, int y, int steps, int rows, int current_step, 
+                       const uint8_t* pattern, int pattern_stride);
+void ui_draw_kit_grid(int x, int y, int cols, int rows, int selected_kit,
+                      const char** kit_names, int kit_count);
+void ui_draw_param_bar(int y, const char* label, int value, int min, int max, int width);
+void ui_draw_transport_status(int y, int playing);
+void ui_draw_bpm_display(int x, int y, int bpm);
+void ui_draw_pattern_indicator(int x, int y, int pattern_num, int total_patterns);
+
 /* Theme constants (from Dinghy gfx.c) */
 #define UI_MARGIN_X 8
 #define UI_MARGIN_Y 4
@@ -60,5 +70,14 @@ void ui_draw_slider(int y, const char* label, int value, int min, int max);
 #define UI_FOOTER_HEIGHT 16
 #define UI_ROW_HEIGHT 18
 #define UI_LIST_VISIBLE_ROWS 8
+
+/* New layout constants for professional UI */
+#define UI_STEP_SIZE 12
+#define UI_STEP_SPACING 2
+#define UI_GRID_MARGIN 4
+#define UI_KIT_BUTTON_WIDTH 50
+#define UI_KIT_BUTTON_HEIGHT 20
+#define UI_PARAM_BAR_HEIGHT 6
+#define UI_PARAM_BAR_WIDTH 100
 
 #endif /* UI_COMMON_H */

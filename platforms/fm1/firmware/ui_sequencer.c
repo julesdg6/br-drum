@@ -125,9 +125,42 @@ void sequencer_draw(const sequencer_state_t* state)
     /* Draw header */
     ui_draw_header("SEQUENCER", 1, 1);
     
-    /* Draw current row name */
-    draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), 
-                  &FONT_L, ROW_NAMES[state->current_row], C_HI, 1);
+    /* Draw step grid visualization (16 steps x 10 rows) */
+    int grid_x = UI_MARGIN_X;
+    int grid_y = UI_HEADER_HEIGHT + 8;
+    int grid_width = 240 - (2 * UI_MARGIN_X);
+    int grid_height = 120;
+    
+    /* Draw grid background */
+    lcd_fill(grid_x, grid_y, grid_width, grid_height, C_BLACK);
+    
+    /* Draw row labels on the left */
+    for (int row = 0; row < SEQUENCER_NUM_ROWS; row++) {
+        int label_y = grid_y + row * (UI_STEP_SIZE + UI_STEP_SPACING);
+        draw_text_box(grid_x, label_y + 2, 40, &FONT_S, ROW_NAMES[row], C_GRAY, 0);
+    }
+    
+    /* Draw step grid */
+    int step_grid_x = grid_x + 45;
+    int step_grid_width = grid_width - 45;
+    int steps_per_row = 16;
+    int step_size = (step_grid_width - (steps_per_row * UI_STEP_SPACING)) / steps_per_row;
+    
+    for (int row = 0; row < SEQUENCER_NUM_ROWS; row++) {
+        for (int step = 0; step < steps_per_row; step++) {
+            int step_x = step_grid_x + step * (step_size + UI_STEP_SPACING);
+            int step_y = grid_y + row * (UI_STEP_SIZE + UI_STEP_SPACING);
+            
+            /* Draw step background */
+            uint16_t bg_color = C_DIM;  /* Default inactive */
+            lcd_fill(step_x, step_y, step_size, UI_STEP_SIZE, bg_color);
+        }
+    }
+    
+    /* Draw current row indicator */
+    int current_row_y = grid_y + state->current_row * (UI_STEP_SIZE + UI_STEP_SPACING);
+    lcd_fill(grid_x - 2, current_row_y - 1, 45, UI_STEP_SIZE + 2, C_AMB);
+    draw_text_box(grid_x, current_row_y + 2, 40, &FONT_S, ROW_NAMES[state->current_row], C_WHITE, 0);
     
     /* Draw mode selector */
     len = 0;
@@ -136,10 +169,10 @@ void sequencer_draw(const sequencer_state_t* state)
         buf[len++] = *m++;
     }
     buf[len] = 0;
-    draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 28, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_AMB, 0);
+    draw_text_box(UI_MARGIN_X, grid_y + grid_height + 8, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_AMB, 0);
     
     /* Draw mode-specific parameters */
-    int y = UI_HEADER_HEIGHT + 50;
+    int y = grid_y + grid_height + 28;
     const row_state_t* row = &state->row_states[state->current_row];
     
     switch (row->mode) {

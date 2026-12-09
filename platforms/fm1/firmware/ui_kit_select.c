@@ -100,14 +100,32 @@ void kit_select_draw(const kit_select_state_t* state)
     buf[len] = 0;
     draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 0);
     
-    /* Draw kit list */
-    int y = UI_HEADER_HEIGHT + 24;
-    for (int i = 0; i < KIT_SELECT_VISIBLE_ROWS; i++) {
-        int kit_idx = state->scroll_offset + i;
-        if (kit_idx >= KIT_SELECT_MAX_KITS) break;
-        
-        int selected = (kit_idx == state->current_kit);
-        ui_draw_list_item(y + (i * UI_ROW_HEIGHT), KIT_NAMES[kit_idx], selected);
+    /* Draw kit grid (4 columns x 10 rows) */
+    int grid_x = UI_MARGIN_X;
+    int grid_y = UI_HEADER_HEIGHT + 24;
+    int cols = 4;
+    int rows = 10;
+    int button_width = 50;
+    int button_height = 18;
+    int margin = 4;
+    
+    for (int row = 0; row < rows; row++) {
+        for (int col = 0; col < cols; col++) {
+            int kit_idx = state->scroll_offset + row * cols + col;
+            if (kit_idx >= KIT_SELECT_MAX_KITS) break;
+            
+            int btn_x = grid_x + col * (button_width + margin);
+            int btn_y = grid_y + row * (button_height + margin);
+            
+            /* Draw button background */
+            uint16_t bg_color = (kit_idx == state->current_kit) ? C_AMB : C_DIM;
+            lcd_fill(btn_x, btn_y, button_width, button_height, bg_color);
+            
+            /* Draw kit name */
+            uint16_t text_color = (kit_idx == state->current_kit) ? C_WHITE : C_GRAY;
+            draw_text_box(btn_x + 2, btn_y + 4, button_width - 4, &FONT_S, 
+                         KIT_NAMES[kit_idx], text_color, 1);
+        }
     }
     
     /* Draw footer */
