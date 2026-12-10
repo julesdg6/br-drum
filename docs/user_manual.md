@@ -185,6 +185,56 @@ Send MIDI CC#123 (All Notes Off) or Program Change to silence all voices.
 
 ---
 
+## Enhanced PERFORMANCE Dashboard (New in v0.2.3)
+
+The PERFORMANCE page now serves as a quick-reference dashboard showing critical information at a glance:
+
+![PERFORMANCE Dashboard](screenshots/updated/dinghy-1000_annotated.png)
+
+### Dashboard Elements
+- **Step Indicator**: Visual 16-step position tracker (middle, color-coded by active row)
+- **Transport Status**: STEP counter and playback state ("PLAY"/"STOP")
+- **BPM Display**: Current tempo in beats per minute (bottom left, formatted as "BPM: ###")
+- **Pattern Slot**: Active save/load slot indicator (bottom right, "P: 0-7")
+
+### Using the Dashboard
+The dashboard eliminates the need to navigate to SETTINGS or SEQUENCER pages just to check tempo or pattern slot. All critical info is visible on the main performance page during playback.
+
+---
+
+## Context-Aware Navigation Hints
+
+Each page displays contextual button hints at the bottom of the screen, eliminating the need to memorize button functions across different modes:
+
+### Example Hints by Page
+- **PERFORMANCE**: "PLAY:START/STOP REC:RECORD"
+- **KIT_SELECT**: "SEL:SELECT HOME:BACK"  
+- **SEQUENCER**: "SEL:ROW SEQ:MODE KNOB3:ADJUST HOME:BACK"
+- **DRUM_EDITOR/FX/SETTINGS**: "SEL:EDIT KNOB3:ADJUST HOME:BACK"
+
+These hints update automatically when you navigate between pages, providing immediate guidance without cluttering the interface.
+
+---
+
+## Sound Quality Improvements (v0.2.3)
+
+### Kick Saturation Enhancement
+The 808-style kick synthesis now includes soft clipping saturation for analog warmth:
+- **Before**: Clean sine sweep with low-pass filter
+- **After**: Tanh-like curve approximation adds natural compression feel
+- **Result**: Warmer, more "analog" character without harsh digital clipping
+
+This addresses feedback that the kick lacked the saturation characteristic of vintage TR-808 units. The effect is subtle but adds depth and richness to low-end sounds.
+
+### Future Sound Enhancements (Planned)
+Based on competitive analysis against Sloop and Felucca firmwares:
+- Snare metallic resonance (909-style ping)
+- Hi-hat square wave oscillators (more metallic character)
+- Clap layering with delayed bursts
+- Tom kit-specific tuning per position
+
+---
+
 ## Resources
 
 - **Firmware Source**: https://github.com/julesdg6/br-drum
