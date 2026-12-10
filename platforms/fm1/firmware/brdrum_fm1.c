@@ -290,7 +290,18 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* Low-pass filter for warmth */
     sample = lpf_process(&voice->lpf, sample, 6000);
     
-    return sample;
+    /* Soft clipping saturation for analog warmth (Task 8 from competitive analysis) */
+    int32_t saturated = sample;
+    if (saturated > 16384) {
+        saturated = 16384 + ((saturated - 16384) >> 2);  /* Soft knee above 50% */
+    } else if (saturated < -16384) {
+        saturated = -16384 + ((saturated + 16384) >> 2);
+    }
+    
+    /* Mix dry and saturated for natural compression feel (75% dry, 25% saturated) */
+    int32_t mixed = (sample + saturated * 3) >> 2;
+    
+    return mixed;
 }
 
 /* 909-style kick: tighter, punchier with more attack transient */
