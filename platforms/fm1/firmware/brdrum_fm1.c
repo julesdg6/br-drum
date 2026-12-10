@@ -81,6 +81,12 @@ static settings_state_t settings_state;        /* Settings page state */
 uint32_t debug_call_count_ext = 0;
 uint32_t debug_trigger_count_ext = 0;
 
+/* DEBUG: Envelope tracing for Issue #52 */
+static uint32_t debug_env_zero_count = 0;      /* Count of env=0 samples */
+static uint32_t debug_env_nonzero_count = 0;   /* Count of env>0 samples */
+static int32_t debug_first_sample_value = 0;   /* First non-zero sample value */
+static uint32_t debug_first_sample_phase = 0;  /* env_phase when first sample occurred */
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
@@ -760,6 +766,9 @@ static void app_audio(int32_t *out, uint32_t n)
             voice->amp = 32767;
             /* Reset sample playback position for new trigger */
             voice->sample_pos = 0;
+            
+            /* DEBUG: Log trigger event for Issue #52 */
+            debug_trigger_count_ext++;
         }
         
         if (!voice->active)
@@ -790,6 +799,19 @@ static void app_audio(int32_t *out, uint32_t n)
             adsr_t env_settings;
             get_drum_envelope(voice->type, &env_settings);
             int32_t env = adsr_envelope(voice->env_phase, &env_settings);
+            
+            /* DEBUG: Trace envelope values for Issue #52 */
+            if (env == 0) {
+                debug_env_zero_count++;
+            } else {
+                debug_env_nonzero_count++;
+                /* Record first non-zero sample details */
+                if (debug_first_sample_value == 0 && sample != 0) {
+                    debug_first_sample_value = sample;
+                    debug_first_sample_phase = voice->env_phase;
+                }
+            }
+            
             sample = (sample * env) >> 15;
             
             /* Apply velocity */
