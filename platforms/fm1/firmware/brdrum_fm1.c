@@ -967,6 +967,15 @@ static void draw_ui_page(void)
         buf[len] = 0;
         draw_text_box(UI_MARGIN_X, 200, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 1);
         
+        /* MIDI Clock Sync Indicator (Task 9) */
+        if (clk_ext_quarter != 0) {
+            /* External clock detected: show blinking dot in top-right */
+            static uint32_t blink_counter = 0;
+            blink_counter++;
+            uint16_t color = (blink_counter / 10) % 2 ? C_AMB : C_DIM;
+            lcd_fill(220, 8, 8, 8, color);
+        }
+        
         ui_draw_footer("PLAY:START/STOP REC:RECORD");
         break;
     }
