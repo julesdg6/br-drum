@@ -97,6 +97,7 @@ uint32_t debug_trigger_count_ext = 0;
 
 /* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
 uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
+uint8_t current_pattern_slot = 0;  /* Current pattern save/load slot (Task 6 dashboard) */
 
 #define KIT_ACOUSTIC 0
 #define KIT_SYNTHESIS_START 1  /* All kits >= 1 use synthesis for now */
@@ -975,6 +976,30 @@ static void draw_ui_page(void)
             uint16_t color = (blink_counter / 10) % 2 ? C_AMB : C_DIM;
             lcd_fill(220, 8, 8, 8, color);
         }
+        
+        /* Dashboard: BPM and Pattern Slot (Task 6 from competitive analysis) */
+        extern uint8_t current_pattern_slot;
+        len = 0;
+        buf[len++] = 'B'; buf[len++] = 'P'; buf[len++] = 'M'; 
+        buf[len++] = ':'; buf[len++] = ' ';
+        int bpm_val = row_seq.bpm;
+        if (bpm_val >= 100) {
+            buf[len++] = '0' + ((bpm_val / 100) % 10);
+            buf[len++] = '0' + ((bpm_val / 10) % 10);
+        } else if (bpm_val >= 10) {
+            buf[len++] = ' ';
+            buf[len++] = '0' + ((bpm_val / 10) % 10);
+        } else {
+            buf[len++] = ' '; buf[len++] = ' ';
+        }
+        buf[len++] = '0' + (bpm_val % 10);
+        draw_text_box(UI_MARGIN_X, 140, 80, &FONT_S, buf, C_GRAY, 0);
+        
+        /* Pattern slot indicator */
+        len = 0;
+        buf[len++] = 'P'; buf[len++] = ':'; buf[len++] = ' ';
+        buf[len++] = '0' + (current_pattern_slot % 10);
+        draw_text_box(160, 140, 60, &FONT_S, buf, C_AMB, 0);
         
         ui_draw_footer("PLAY:START/STOP REC:RECORD");
         break;
