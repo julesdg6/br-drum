@@ -1208,3 +1208,68 @@ static void all_off(void)
         voices[v].trigger = 0;
     }
 }
+
+/* ---- Pattern Save/Load (Issue: Product Roadmap Task 8) ---- */
+
+#define PATTERN_SLOT_MAX 8u
+#define PATTERN_MAGIC 0x50415453u  /* "PATS" */
+
+typedef struct {
+    uint32_t magic;
+    uint8_t kit;
+    uint8_t bpm;
+    uint8_t reserved[2];
+    uint8_t pattern[32][10];  /* 32 steps × 10 drums (Euclidean pulses per row) */
+} pattern_slot_t;
+
+static void pattern_save(uint32_t slot)
+{
+    pattern_slot_t p;
+    uint8_t s, d;
+    
+    if (slot >= PATTERN_SLOT_MAX) return;
+    
+    p.magic = PATTERN_MAGIC;
+    p.kit = current_kit;
+    p.bpm = (uint8_t)row_seq.bpm;
+    p.reserved[0] = 0;
+    p.reserved[1] = 0;
+    
+    /* Save Euclidean pattern data for each row/step */
+    for (s = 0; s < 32; s++) {
+        for (d = 0; d < 10; d++) {
+            /* Store the triggered state as a bitfield byte */
+            p.pattern[s][d] = row_seq.rows[d].euclidean.pattern[s];
+        }
+    }
+    
+    slot_save(slot, &p, sizeof(p));
+}
+
+static void pattern_load(uint32_t slot)
+{
+    pattern_slot_t p;
+    uint8_t s, d;
+    
+    if (slot >= PATTERN_SLOT_MAX) return;
+    
+    if (slot_load(slot, &p, sizeof(p)) == 0 && p.magic == PATTERN_MAGIC) {
+        /* Restore kit and tempo */
+        current_kit = p.kit;
+        row_seq_set_bpm(&row_seq, p.bpm);
+        
+        /* Restore Euclidean patterns */
+        for (s = 0; s < 32; s++) {
+            for (d = 0; d < 10; d++) {
+                row_seq.rows[d].euclidean.pattern[s] = p.pattern[s][d];
+            }
+        }
+        
+        /* Regenerate Euclidean rhythms from restored patterns */
+        for (d = 0; d < 10; d++) {
+            if (row_seq.rows[d].mode == ROW_MODE_EUCLIDEAN) {
+                row_seq_generate_euclidean(&row_seq.rows[d].euclidean);
+            }
+        }
+    }
+}
