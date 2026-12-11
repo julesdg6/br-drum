@@ -121,7 +121,7 @@ jobs:
       id: create_release
       uses: actions/create-release@v1
       env:
-        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         tag_name: ${{ github.ref }}
         release_name: BR-DRUM ${{ github.ref_name }}
@@ -132,7 +132,7 @@ jobs:
     - name: Upload Release Assets
       uses: actions/upload-release-asset@v1
       env:
-        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         upload_url: ${{ steps.create_release.outputs.upload_url }}
         asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64.tar.gz
@@ -142,7 +142,7 @@ jobs:
     - name: Upload ZIP Asset
       uses: actions/upload-release-asset@v1
       env:
-        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         upload_url: ${{ steps.create_release.outputs.upload_url }}
         asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64.zip
@@ -152,7 +152,7 @@ jobs:
     - name: Upload Source Archive
       uses: actions/upload-release-asset@v1
       env:
-        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         upload_url: ${{ steps.create_release.outputs.upload_url }}
         asset_path: ./source-archive/br-drum-${{ github.ref_name }}-source.tar.gz
@@ -162,7 +162,7 @@ jobs:
     - name: Upload Checksums
       uses: actions/upload-release-asset@v1
       env:
-        GITHUB_TOKEN: ***{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         upload_url: ${{ steps.create_release.outputs.upload_url }}
         asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64-checksums.txt
