@@ -736,7 +736,7 @@ static void app_audio(int32_t *out, uint32_t n)
     /* Advance clock and sequencer FIRST (in audio time, not main loop time) */
     clock_audio(n);
     
-    /* Only advance sequencer and trigger drums if transport is running */
+    /* Only advance sequencer if transport is running */
     if (clk_run) {
         row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
         
@@ -761,13 +761,10 @@ static void app_audio(int32_t *out, uint32_t n)
                 }
             }
         }
-    } else {
-        /* Transport stopped: silence all voices immediately */
-        for (v = 0; v < NV; v++) {
-            voices[v].active = 0;
-            voices[v].trigger = 0;
-        }
     }
+    /* Note: MIDI/panel triggers work regardless of transport state (Issue #54 fix) */
+    /* Voices are triggered by play_drum() which sets voice->trigger flag */
+    /* The voice rendering loop below processes all triggered voices */
     
     for (v = 0; v < NV; v++) {
         voice_t *voice = &voices[v];
