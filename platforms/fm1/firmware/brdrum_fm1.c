@@ -759,6 +759,13 @@ static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t v, i;
     
+    /* Performance measurement: track ISR execution time */
+    #ifdef DINGHY_HOST
+    uint32_t perf_t0 = fm1_ticks();
+    static uint32_t perf_max_us = 0;
+    static uint32_t perf_call_count = 0;
+    #endif
+    
     /* DEBUG: Track audio callback invocation and clock state */
     debug_call_count_ext++;
     
@@ -909,6 +916,32 @@ apply_velocity:
             }
         }
     }
+    
+    /* Performance measurement: log ISR execution time */
+    #ifdef DINGHY_HOST
+    uint32_t perf_elapsed_us = (fm1_ticks() - perf_t0) / FM1_TICKS_PER_US;
+    perf_call_count++;
+    
+    if (perf_elapsed_us > perf_max_us) {
+        perf_max_us = perf_elapsed_us;
+    }
+    
+    /* Log warning if exceeding budget */
+    if (perf_elapsed_us > 2900) {
+        static uint32_t perf_warning_count = 0;
+        perf_warning_count++;
+        if (perf_warning_count % 100 == 1) {  /* Log every 100th occurrence */
+            printf("PERF WARNING: ISR took %u µs (budget: 2900 µs, max: %u µs)\n", 
+                   perf_elapsed_us, perf_max_us);
+        }
+    }
+    
+    /* Log summary every 1000 calls */
+    if (perf_call_count % 1000 == 0) {
+        printf("PERF SUMMARY: %u calls, max %u µs, budget 2900 µs\n", 
+               perf_call_count, perf_max_us);
+    }
+    #endif
 }
 
 /* ---- MIDI and panel input (main loop) ---- */
