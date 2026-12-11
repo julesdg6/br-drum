@@ -271,11 +271,13 @@ static int32_t bpf_process(bpf_t* f, int32_t input, uint16_t center_freq) {
 /* Improved kick synthesis: 808-style sine sweep with resonance */
 static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* 808 kick: starts at ~60Hz, sweeps down to ~45Hz over 100ms */
+    /* Use voice->env_phase as the counter (per-voice, not shared) */
+    
     uint32_t freq_start = 60u;
     uint32_t freq_end = 45u;
     uint32_t sweep_duration = FS_LOCAL / 10u;  /* 100ms sweep */
     
-    /* Calculate frequency based on envelope phase */
+    /* Calculate frequency based on env_phase (per-voice counter) */
     uint32_t freq;
     if (voice->env_phase < sweep_duration) {
         /* Sweep from start to end frequency */
@@ -289,29 +291,38 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
     voice->phase += freq_inc;
     
-    /* Generate sine wave */
+    /* Generate sine wave - ensure it oscillates properly */
     int32_t sample = sine(voice->phase);
     
-    /* Add click transient at attack (first 2ms) */
+    /* Add click transient at attack (first 2ms) for punch */
     if (voice->env_phase < FS_LOCAL / 500u) {
-        sample += noise_next() >> 3;
+        sample += noise_next() >> 2;  /* Slightly louder click */
     }
     
     /* Low-pass filter for warmth */
     sample = lpf_process(&voice->lpf, sample, 6000);
     
-    /* Soft clipping saturation for analog warmth (Task 8 from competitive analysis) */
-    int32_t saturated = sample;
-    if (saturated > 16384) {
-        saturated = 16384 + ((saturated - 16384) >> 2);  /* Soft knee above 50% */
-    } else if (saturated < -16384) {
-        saturated = -16384 + ((saturated + 16384) >> 2);
+    /* Apply exponential decay envelope based on env_phase */
+    int32_t envelope;
+    uint32_t attack_samples = FS_LOCAL / 1000u;   /* 1ms attack */
+    uint32_t decay_samples = FS_LOCAL / 2u;       /* 500ms decay */
+    
+    if (voice->env_phase < attack_samples) {
+        /* Attack: linear ramp up */
+        envelope = (int32_t)((voice->env_phase * 32767u) / attack_samples);
+    } else if (voice->env_phase < attack_samples + decay_samples) {
+        /* Decay: exponential-ish curve down */
+        uint32_t decay_phase = voice->env_phase - attack_samples;
+        /* Use quadratic decay for more natural sound */
+        int32_t normalized = (int32_t)((decay_phase * 32767u) / decay_samples);
+        envelope = 32767 - ((normalized * normalized) >> 15);
+    } else {
+        envelope = 0;  /* Done */
     }
     
-    /* Mix dry and saturated for natural compression feel (75% dry, 25% saturated) */
-    int32_t mixed = (sample + saturated * 3) >> 2;
+    sample = (sample * envelope) >> 15;
     
-    return mixed;
+    return sample;
 }
 
 /* 909-style kick: tighter, punchier with more attack transient */
@@ -725,7 +736,7 @@ static void app_audio(int32_t *out, uint32_t n)
     /* Advance clock and sequencer FIRST (in audio time, not main loop time) */
     clock_audio(n);
     
-    /* Only advance sequencer and trigger drums if transport is running */
+    /* Only advance sequencer if transport is running */
     if (clk_run) {
         row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
         
@@ -750,13 +761,10 @@ static void app_audio(int32_t *out, uint32_t n)
                 }
             }
         }
-    } else {
-        /* Transport stopped: silence all voices immediately */
-        for (v = 0; v < NV; v++) {
-            voices[v].active = 0;
-            voices[v].trigger = 0;
-        }
     }
+    /* Note: MIDI/panel triggers work regardless of transport state (Issue #54 fix) */
+    /* Voices are triggered by play_drum() which sets voice->trigger flag */
+    /* The voice rendering loop below processes all triggered voices */
     
     for (v = 0; v < NV; v++) {
         voice_t *voice = &voices[v];
@@ -797,9 +805,14 @@ static void app_audio(int32_t *out, uint32_t n)
             } else {
                 /* Synthesis path: use improved synthesis functions (Issue #28) */
                 sample = synth_drum(voice, voice->velocity);
+                
+                /* Skip external envelope for kick - it handles its own internally */
+                if (voice->type == DRUM_KICK) {
+                    goto apply_velocity;  /* Kick already has envelope applied in synth function */
+                }
             }
             
-            /* Apply envelope using ADSR settings */
+            /* Apply envelope using ADSR settings (for non-kick drums) */
             adsr_t env_settings;
             get_drum_envelope(voice->type, &env_settings);
             int32_t env = adsr_envelope(voice->env_phase, &env_settings);
@@ -831,6 +844,7 @@ static void app_audio(int32_t *out, uint32_t n)
             
             sample = (sample * env) >> 15;
             
+apply_velocity:
             /* Apply velocity */
             sample = (sample * voice->velocity) >> 7;
             
