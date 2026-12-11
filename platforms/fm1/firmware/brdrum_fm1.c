@@ -956,15 +956,20 @@ static void play_drum(uint8_t type, uint8_t velocity)
 /* Map GM drum notes (35..61) to our drum types */
 static uint8_t note_to_drum(uint8_t note)
 {
+    /* GM Drum Map (standard MIDI percussion keys):
+     * 35 = Bass Drum 1, 36 = Bass Drum 2
+     * 37 = Side Stick, 38 = Acoustic Snare, 40 = Electric Snare
+     * 39 = Hand Clap, 42 = Closed Hi-Hat, 44 = Pedal Hi-Hat, 46 = Open Hi-Hat
+     * 41 = Low Tom, 45 = Mid Tom, 47 = Low-Mid Tom, 48 = Hi-Mid Tom, 50 = High Tom
+     * 56 = Cowbell
+     */
     if (note == 35 || note == 36) return DRUM_KICK;
     if (note == 38 || note == 40) return DRUM_SNARE;
     if (note == 42 || note == 44) return DRUM_HAT_CLOSED;
     if (note == 46) return DRUM_HAT_OPEN;
     if (note == 39) return DRUM_CLAP;
-    if (note == 41 || note == 45 || note == 47 || note == 48 || note == 50) return DRUM_TOM_LOW;
-    if (note == 43 || note == 46) return DRUM_TOM_MID;
-    if (note == 51 || note == 53) return DRUM_TOM_HIGH;
-    if (note == 37) return DRUM_RIM;
+    if (note == 41 || note == 45 || note == 47 || note == 48 || note == 50) return DRUM_TOM_LOW;  /* All toms for now */
+    if (note == 37) return DRUM_RIM;  /* Side stick -> rimshot */
     if (note == 56) return DRUM_COWBELL;
     return DRUM_KICK;                           /* default */
 }
