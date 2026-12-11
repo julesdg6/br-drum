@@ -34,9 +34,8 @@ DRUMS = [
     ("Low Tom", 41, (80, 150), "Deep tom with pitch drop"),
     ("Mid Tom", 45, (120, 200), "Mid-range tom"),
     ("High Tom", 48, (180, 300), "High tom with tighter sound"),
-    ("Rimshot", 56, (400, 800), "Sharp rim shot click"),
-    ("Cowbell", 60, (500, 900), "Two-tone metallic cowbell"),
-    # Note: GM note 37 is side stick, not implemented separately
+    ("Rimshot", 37, (400, 800), "Sharp rim shot click"),  # Correct GM note, but synthesis needs investigation
+    ("Cowbell", 56, (500, 900), "Two-tone metallic cowbell"),  # Fixed: was 60, should be 56 per GM map
 ]
 
 def create_test_script(note: int, output_name: str) -> Path:
