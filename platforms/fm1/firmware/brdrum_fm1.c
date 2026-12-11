@@ -87,6 +87,10 @@ static uint32_t debug_env_nonzero_count = 0;   /* Count of env>0 samples */
 static int32_t debug_first_sample_value = 0;   /* First non-zero sample value */
 static uint32_t debug_first_sample_phase = 0;  /* env_phase when first sample occurred */
 
+/* DEBUG: Envelope phase/value logging for detailed analysis */
+uint32_t debug_env_phase_log[50] = {0};
+int32_t debug_env_value_log[50] = {0};
+
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
@@ -809,6 +813,19 @@ static void app_audio(int32_t *out, uint32_t n)
                 if (debug_first_sample_value == 0 && sample != 0) {
                     debug_first_sample_value = sample;
                     debug_first_sample_phase = voice->env_phase;
+                }
+            }
+            
+            /* DEBUG: Log env_phase and env value every 1000 samples for first voice */
+            static uint32_t debug_sample_counter = 0;
+            if (v == 0 && debug_sample_counter < 50) {  /* First 50ms of first voice */
+                debug_sample_counter++;
+                if (debug_sample_counter % 100 == 0) {
+                    /* Store in global for later inspection */
+                    extern uint32_t debug_env_phase_log[50];
+                    extern int32_t debug_env_value_log[50];
+                    debug_env_phase_log[debug_sample_counter/100] = voice->env_phase;
+                    debug_env_value_log[debug_sample_counter/100] = env;
                 }
             }
             
