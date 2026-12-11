@@ -761,7 +761,10 @@ static void app_audio(int32_t *out, uint32_t n)
     
     /* Performance measurement: track ISR execution time */
     #ifdef DINGHY_HOST
-    uint32_t perf_t0 = fm1_ticks();
+    /* Use standard C library timing for host mode */
+    #include <time.h>
+    struct timespec perf_t0;
+    clock_gettime(CLOCK_MONOTONIC, &perf_t0);
     static uint32_t perf_max_us = 0;
     static uint32_t perf_call_count = 0;
     #endif
@@ -919,7 +922,10 @@ apply_velocity:
     
     /* Performance measurement: log ISR execution time */
     #ifdef DINGHY_HOST
-    uint32_t perf_elapsed_us = (fm1_ticks() - perf_t0) / FM1_TICKS_PER_US;
+    struct timespec perf_t1;
+    clock_gettime(CLOCK_MONOTONIC, &perf_t1);
+    uint32_t perf_elapsed_us = (perf_t1.tv_sec - perf_t0.tv_sec) * 1000000 + 
+                                (perf_t1.tv_nsec - perf_t0.tv_nsec) / 1000;
     perf_call_count++;
     
     if (perf_elapsed_us > perf_max_us) {
