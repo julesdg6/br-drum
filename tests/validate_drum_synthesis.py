@@ -41,9 +41,18 @@ DRUMS = [
 
 def create_test_script(note: int, output_name: str) -> Path:
     """Create a test script that triggers a single drum without transport"""
+    # Convert MIDI note to bitmask: key 0 = F3 = note 35, so note N = bit (N-35)
+    # For notes 35-61, we need bits 0-26
+    if note < 35 or note > 61:
+        raise ValueError(f"Note {note} outside drum range (35-61)")
+    
+    bit_position = note - 35
+    bitmask = 1 << bit_position
+    
     script_content = f"""# Test script for {output_name} (MIDI note {note})
 # No transport - tests isolated drum synthesis
-200 keys {note}   # Trigger drum
+# Note: 'keys' takes a BITMASK, not note number. Note {note} = bit {bit_position} = mask {bitmask}
+200 keys {bitmask}   # Trigger drum
 500 shot          # Capture screen
 600 end           # End test
 """
