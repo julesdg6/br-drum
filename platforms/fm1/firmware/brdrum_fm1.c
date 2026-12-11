@@ -282,7 +282,10 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     if (voice->env_phase < sweep_duration) {
         /* Sweep from start to end frequency */
         int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
-        freq = freq_start + (((freq_end - freq_start) * progress) >> 15);
+        /* Use signed arithmetic for frequency difference to avoid unsigned wraparound */
+        int32_t freq_diff = (int32_t)freq_end - (int32_t)freq_start;  /* -15 for 60->45 Hz sweep */
+        int32_t freq_change = (freq_diff * progress) >> 15;
+        freq = (uint32_t)((int32_t)freq_start + freq_change);
     } else {
         freq = freq_end;
     }
@@ -294,9 +297,16 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* DEBUG: Print calculated frequency for first few samples */
     #ifdef DINGHY_HOST
     static uint32_t kick_debug_count = 0;
-    if (kick_debug_count < 5) {
-        printf("KICK_DEBUG: env_phase=%u freq=%u Hz freq_inc=%u\n", 
-               voice->env_phase, freq, freq_inc);
+    if (kick_debug_count < 10) {
+        printf("KICK_DEBUG[%u]: env_phase=%u freq=%u progress_calc=", 
+               kick_debug_count, voice->env_phase, freq);
+        if (voice->env_phase < sweep_duration) {
+            int32_t p = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
+            printf("%d -> ", p);
+        } else {
+            printf("done -> ");
+        }
+        printf("freq_inc=%u phase=%u\n", freq_inc, voice->phase);
         kick_debug_count++;
     }
     #endif
