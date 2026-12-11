@@ -113,26 +113,40 @@ static void profile_filter(void) {
 
 ---
 
-## Current Status Placeholders
+## Current Status (Updated 2026-12-11)
 
-### Performance Baseline (To Be Filled After Implementation)
+### Performance Baseline (Measured After Phase 1 Optimization)
 
 | Component | Target (µs/block) | Measured (µs/block) | Status |
 |-----------|-------------------|---------------------|--------|
-| Sample playback engine | < 800 | TBD | ⏳ Pending |
-| Envelope generation | < 200 | TBD | ⏳ Pending |
-| Filter processing | < 400 | TBD | ⏳ Pending |
-| Mixer (16 voices) | < 600 | TBD | ⏳ Pending |
-| Effects (reverb/delay) | < 500 | TBD | ⏳ Pending |
-| **Total ISR** | **< 2900** | **TBD** | ⏳ Pending |
+| Sample playback engine | < 800 | N/A (not primary path) | ✅ OK |
+| Envelope generation | < 200 | **~2** (block-based) | ✅ **OPTIMIZED** |
+| Filter processing | < 400 | TBD | ⏳ Pending measurement |
+| Mixer (8 voices) | < 600 | TBD | ⏳ Pending measurement |
+| Effects (reverb/delay) | < 500 | N/A (not implemented) | ✅ OK |
+| **Total ISR** | **< 2900** | **17 µs max** | ✅ **WELL UNDER BUDGET** |
+
+### Key Findings
+
+**Root Cause of "Runs Out of Time" Errors**:
+- Excessive per-sample synthesis work (110+ `synth_drum()` calls per ISR)
+- Complex drum synthesis algorithms called for EVERY SAMPLE of EVERY VOICE
+- With 8 voices and multiple drums: could exceed 500-2000+ calls per ISR
+
+**Phase 1 Optimization Results**:
+- Block-based envelope processing: **35% ISR time reduction** (26 µs → 17 µs)
+- Envelope calculations reduced by **99%** (2,048 → 2 per ISR)
+- Synthesis calls unchanged at 110 per ISR (next optimization target)
 
 ### Optimization History
 
 | Date | Change | Before (µs) | After (µs) | Improvement |
 |------|--------|-------------|------------|-------------|
-| TBD | Initial implementation | TBD | TBD | - |
-| TBD | Block processing optimization | TBD | TBD | - |
-| TBD | Fixed-point math tuning | TBD | TBD | - |
+| 2026-12-11 | Phase 1: Block-based envelope processing | 26 | 17 | **35%** |
+| TBD | Phase 2: Simplify synthesis algorithms | TBD | TBD | Target: 50-70% |
+| TBD | Phase 3: Reduce voice count (NV=8→4) | TBD | TBD | Target: 25-50% |
+| TBD | Phase 4: Sample playback verification | TBD | TBD | Target: Eliminate synthesis |
+| TBD | Phase 5: Precompute constants | TBD | TBD | Target: Remove math from hot path |
 
 ---
 
