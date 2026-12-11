@@ -106,7 +106,7 @@ int32_t debug_env_value_log[50] = {0};
 #include "samples_acoustic.c"  /* The actual sample data arrays */
 
 /* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
-uint8_t current_kit = 0;  /* Start with ACOUSTIC kit */
+uint8_t current_kit = 1;  /* Start with SYNTHESIS kit for proper drum sounds */
 uint8_t current_pattern_slot = 0;  /* Current pattern save/load slot (Task 6 dashboard) */
 
 #define KIT_ACOUSTIC 0
@@ -556,6 +556,15 @@ static int32_t synth_cowbell(voice_t* voice, uint8_t velocity) {
 static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
     int32_t sample = 0;
     
+    /* DEBUG: Trace which drum type is being synthesized (first call only) */
+    static uint32_t debug_synth_traced = 0;
+    if (!debug_synth_traced) {
+        #ifdef DINGHY_HOST
+        printf("SYNTH: type=%u kit_style=%u\n", voice->type, current_kit_style);
+        #endif
+        debug_synth_traced = 1;
+    }
+    
     switch (voice->type) {
         case DRUM_KICK:
             if (current_kit_style == KIT_STYLE_808) {
@@ -791,6 +800,16 @@ static void app_audio(int32_t *out, uint32_t n)
             int32_t sample = 0;
             uint32_t freq_inc;
             
+            /* DEBUG: Trace synthesis path selection (first call only) */
+            static uint32_t debug_render_traced = 0;
+            if (!debug_render_traced && voice->trigger == 0) {
+                #ifdef DINGHY_HOST
+                printf("RENDER: v=%u type=%u sample_data=%p active=%u kit=%u\n", 
+                       v, voice->type, (void*)voice->sample_data, voice->active, current_kit);
+                #endif
+                debug_render_traced = 1;
+            }
+            
             /* Check if this voice should play a sample (ACOUSTIC kit) */
             if (voice->sample_data != 0 && voice->sample_pos < voice->sample_len) {
                 /* Play from embedded sample array */
@@ -963,15 +982,22 @@ static uint8_t note_to_drum(uint8_t note)
      * 41 = Low Tom, 45 = Mid Tom, 47 = Low-Mid Tom, 48 = Hi-Mid Tom, 50 = High Tom
      * 56 = Cowbell
      */
-    if (note == 35 || note == 36) return DRUM_KICK;
-    if (note == 38 || note == 40) return DRUM_SNARE;
-    if (note == 42 || note == 44) return DRUM_HAT_CLOSED;
-    if (note == 46) return DRUM_HAT_OPEN;
-    if (note == 39) return DRUM_CLAP;
-    if (note == 41 || note == 45 || note == 47 || note == 48 || note == 50) return DRUM_TOM_LOW;  /* All toms for now */
-    if (note == 37) return DRUM_RIM;  /* Side stick -> rimshot */
-    if (note == 56) return DRUM_COWBELL;
-    return DRUM_KICK;                           /* default */
+    uint8_t result;
+    if (note == 35 || note == 36) result = DRUM_KICK;
+    else if (note == 38 || note == 40) result = DRUM_SNARE;
+    else if (note == 42 || note == 44) result = DRUM_HAT_CLOSED;
+    else if (note == 46) result = DRUM_HAT_OPEN;
+    else if (note == 39) result = DRUM_CLAP;
+    else if (note == 41 || note == 45 || note == 47 || note == 48 || note == 50) result = DRUM_TOM_LOW;
+    else if (note == 37) result = DRUM_RIM;
+    else if (note == 56) result = DRUM_COWBELL;
+    else result = DRUM_KICK;  /* default */
+    
+    #ifdef DINGHY_HOST
+    printf("NOTE_MAP: note=%u -> drum=%u\n", note, result);
+    #endif
+    
+    return result;
 }
 
 /* ---- splash screen bitmap (generated from BR-DRUM-240.png) ---- */
