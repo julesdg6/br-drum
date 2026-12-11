@@ -1338,6 +1338,14 @@ static void all_off(void)
     }
 }
 
+/* TEST: Direct drum trigger for synthesis verification (Issue #55) */
+#ifdef DINGHY_HOST
+void test_trigger_drum(uint8_t drum_type, uint8_t velocity) {
+    printf("TEST_TRIGGER: drum=%u vel=%u\n", drum_type, velocity);
+    play_drum(drum_type, velocity);
+}
+#endif
+
 /* ---- Pattern Save/Load (Issue: Product Roadmap Task 8) ---- */
 
 #define PATTERN_SLOT_MAX 8u
