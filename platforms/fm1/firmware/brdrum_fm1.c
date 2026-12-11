@@ -826,20 +826,20 @@ static void app_audio(int32_t *out, uint32_t n)
         if (!voice->active)
             continue;
         
+        /* OPTIMIZATION: Precompute envelope settings ONCE per block (not per sample) */
+        adsr_t env_settings;
+        get_drum_envelope(voice->type, &env_settings);
+        
+        /* Calculate envelope start and end values for this block */
+        int32_t env_start = adsr_envelope(voice->env_phase, &env_settings);
+        int32_t env_end = adsr_envelope(voice->env_phase + n - 1, &env_settings);
+        
+        /* Precompute envelope step for linear interpolation within block */
+        int32_t env_step = (n > 1) ? ((env_end - env_start) / (n - 1)) : 0;
+        
         /* Render n frames for this voice */
         for (i = 0; i < n; i++) {
             int32_t sample = 0;
-            uint32_t freq_inc;
-            
-            /* DEBUG: Trace synthesis path selection (first call only) */
-            static uint32_t debug_render_traced = 0;
-            if (!debug_render_traced && voice->trigger == 0) {
-                #ifdef DINGHY_HOST
-                printf("RENDER: v=%u type=%u sample_data=%p active=%u kit=%u\n", 
-                       v, voice->type, (void*)voice->sample_data, voice->active, current_kit);
-                #endif
-                debug_render_traced = 1;
-            }
             
             /* Check if this voice should play a sample (ACOUSTIC kit) */
             if (voice->sample_data != 0 && voice->sample_pos < voice->sample_len) {
@@ -866,10 +866,8 @@ static void app_audio(int32_t *out, uint32_t n)
                 }
             }
             
-            /* Apply envelope using ADSR settings (for non-kick drums) */
-            adsr_t env_settings;
-            get_drum_envelope(voice->type, &env_settings);
-            int32_t env = adsr_envelope(voice->env_phase, &env_settings);
+            /* Apply envelope using precomputed values (OPTIMIZED: no per-sample calculation) */
+            int32_t env = env_start + (env_step * i);
             
             /* DEBUG: Trace envelope values for Issue #52 */
             if (env == 0) {
