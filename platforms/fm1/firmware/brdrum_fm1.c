@@ -291,6 +291,16 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
     voice->phase += freq_inc;
     
+    /* DEBUG: Print calculated frequency for first few samples */
+    #ifdef DINGHY_HOST
+    static uint32_t kick_debug_count = 0;
+    if (kick_debug_count < 5) {
+        printf("KICK_DEBUG: env_phase=%u freq=%u Hz freq_inc=%u\n", 
+               voice->env_phase, freq, freq_inc);
+        kick_debug_count++;
+    }
+    #endif
+    
     /* Generate sine wave - ensure it oscillates properly */
     int32_t sample = sine(voice->phase);
     
