@@ -32,6 +32,20 @@ The M-VAVE FM-1 port features a complete 6-page UI system with multi-mode row se
 ![Settings](docs/screenshots/fm1-ui/ui_tour-6000.png)
 *Settings — global configuration and calibration*
 
+### Performance Optimization (v0.2.3)
+
+BR-DRUM v0.2.3 includes significant performance optimizations to address "runs out of time" errors on the FM-1 emulator at 240 MHz:
+
+**Phase 1 Complete**: Block-based envelope processing
+- ISR time reduced from **26 µs → 17 µs** (35% improvement)
+- Envelope calculations reduced by **99%** (2,048 → 2 per ISR)
+
+**Root Cause Identified**: Excessive per-sample synthesis work (110+ synthesis calls per ISR)
+
+**Optimization Roadmap**: 5-phase plan to achieve < 1000 µs ISR time and eliminate audio breakage
+
+See [Performance Optimization Report](docs/performance_optimization_report.md) for details.
+
 ### Row Sequencing Modes
 
 Each of the 10 drum rows can be set to an independent sequencing mode:
