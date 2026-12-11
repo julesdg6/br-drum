@@ -767,6 +767,7 @@ static void app_audio(int32_t *out, uint32_t n)
     clock_gettime(CLOCK_MONOTONIC, &perf_t0);
     static uint32_t perf_max_us = 0;
     static uint32_t perf_call_count = 0;
+    static uint32_t perf_synth_calls = 0;
     #endif
     
     /* DEBUG: Track audio callback invocation and clock state */
@@ -854,6 +855,10 @@ static void app_audio(int32_t *out, uint32_t n)
             } else {
                 /* Synthesis path: use improved synthesis functions (Issue #28) */
                 sample = synth_drum(voice, voice->velocity);
+                
+                #ifdef DINGHY_HOST
+                perf_synth_calls++;
+                #endif
                 
                 /* Skip external envelope for kick - it handles its own internally */
                 if (voice->type == DRUM_KICK) {
@@ -946,6 +951,9 @@ apply_velocity:
     if (perf_call_count % 1000 == 0) {
         printf("PERF SUMMARY: %u calls, max %u µs, budget 2900 µs\n", 
                perf_call_count, perf_max_us);
+        printf("SYNTH STATS: %u synthesis calls in last 1000 ISRs (%.1f per ISR)\n", 
+               perf_synth_calls, (float)perf_synth_calls / 1000.0);
+        perf_synth_calls = 0;  /* Reset for next interval */
     }
     #endif
 }
