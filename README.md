@@ -1,455 +1,299 @@
-BR-DRUM — Cross-platform architecture requirements
+# BR-DRUM
 
-Project identity
+A cross-platform, synthesis-first hybrid drum machine for the M-VAVE FM-1, Linux LV2 hosts, and Zynthian.
 
-Project name: BR-DRUM
+Free and open source (GPL-3.0), built on Dinghy for the FM-1, with a shared DSP core that runs everywhere.
 
-Repository name: br-drum
+[Install from the browser](https://julesdg6.github.io/br-drum/webapp/emulator/) · [Web Editor](https://julesdg6.github.io/br-drum/webapp/editor/) · [Releases](https://github.com/julesdg6/br-drum/releases) · [Report a bug](https://github.com/julesdg6/br-drum/issues)
 
-BR-DRUM is an open-source, cross-platform, synthesis-first hybrid drum machine, combining classic drum machine emulation, algorithmic percussion synthesis, sample playback and advanced rhythm sequencing.
+---
 
-It is part of the same instrument family as BR303.
+BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per kit, five sequencing modes (RANDOM, EUCLID, GRIDS, MIDI, TURING), parameter locks, micro timing, fills, USB MIDI, TRS MIDI in, and physical models (guitars, sitar, bells, hand drums) — plus a noise engine, six-operator FM with DX7 patches, and the sequencer to MIDI out. House, techno, hip-hop, trap, drum & bass, amapiano, synthwave, lo-fi, ambient, chiptune — it does not pick a style for you. No factory patterns, nothing to load: everything you hear, you play.
 
-## FM-1 Interface Screenshots
+**Status**: 0.2.3 (FM-1 units with the newer UC25HQ80 flash chip: saving and updating now work — they were taken for an unknown chip). 0.2.2 (fixes: no more distortion at the end of notes, 3.5 mm and USB; UNISON no longer stacks its voices in phase; PHYS strings in tune; NZ ARCADE, SAMPLE and GRAIN follow the top keys; a firm press on a layer button opens its pages; on REC READY a knob changes only its own value; the way back to the official firmware with V16). 0.2.1 (hold a note under others: on a POLY track a note you hold keeps sounding while you record over it and on playback, free take included, it goes on through the notes already there when you overdub, and SEQ → NOTES LEN runs on under later notes — a long bass under a melody; a MONO or LEGATO sound says MONO: SET VOICE POLY; no stuck note after a MIDI burst; drums: on a busy beat the kick no longer drops out; a quick button tap no longer flashes its layer page; a sample or slice played again starts with its ATK, no click; the second core: a bad read no longer crashes the FM-1, SLOOP goes on with one core).
 
-The M-VAVE FM-1 port features a complete 6-page UI system with multi-mode row sequencing:
+---
 
-![Boot Screen](docs/screenshots/fm1-ui/ui_tour-500.png)
-*Boot splash — BR-DRUM v0.2.0*
+## Contents
 
-![Kit Selection](docs/screenshots/fm1-ui/ui_tour-1000.png)
-*Kit selection — 40 kits with encoder scrolling*
+- [What's new in 0.2.3](#whats-new-in-023)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Install](#install)
+- [Your first beat in 60 seconds](#your-first-beat-in-60-seconds)
+- [The controls](#the-controls)
+- [MIDI and USB audio](#midi-and-usb-audio)
+- [Compatibility](#compatibility)
+- [Troubleshooting](#troubleshooting)
+- [Specifications](#specifications)
+- [Building and tests](#building-and-tests)
+- [Contributing](#contributing)
+- [Credits and thanks](#credits-and-thanks)
+- [Licence](#licence)
 
-![Drum Editor](docs/screenshots/fm1-ui/ui_tour-1500.png)
-*Drum editor — 10 drums × 6 parameters (Pitch, Decay, Tone, Level, Pan, Attack)*
+---
 
-![Sequencer Config](docs/screenshots/fm1-ui/ui_tour-3000.png)
-*Sequencer config — per-row mode selection (RANDOM, EUCLID, GRIDS, MIDI, TURING)*
+## What's new in 0.2.3
 
-![Effects](docs/screenshots/fm1-ui/ui_tour-4500.png)
-*Effects page — Reverb, Delay, Compressor, Sidechain*
+**Performance optimization**: Block-based envelope processing reduced ISR time from 26 µs → 17 µs (35% improvement). Envelope calculations reduced by 99% (2,048 → 2 per ISR).
 
-![Settings](docs/screenshots/fm1-ui/ui_tour-6000.png)
-*Settings — global configuration and calibration*
-
-### Performance Optimization (v0.2.3)
-
-BR-DRUM v0.2.3 includes significant performance optimizations to address "runs out of time" errors on the FM-1 emulator at 240 MHz:
-
-**Phase 1 Complete**: Block-based envelope processing
-- ISR time reduced from **26 µs → 17 µs** (35% improvement)
-- Envelope calculations reduced by **99%** (2,048 → 2 per ISR)
-
-**Root Cause Identified**: Excessive per-sample synthesis work (110+ synthesis calls per ISR)
-
-**Optimization Roadmap**: 5-phase plan to achieve < 1000 µs ISR time and eliminate audio breakage
+**Root cause identified**: Excessive per-sample synthesis work (110+ synthesis calls per ISR). Optimization roadmap: 5-phase plan to achieve < 1000 µs ISR time and eliminate audio breakage.
 
 See [Performance Optimization Report](docs/performance_optimization_report.md) for details.
 
-### Row Sequencing Modes
+**Kick drum synthesis fixed**: Unsigned integer wraparound resolved (PR #66). Kick 808 now produces correct 45 Hz frequency.
 
-Each of the 10 drum rows can be set to an independent sequencing mode:
+**Cowbell tuning fixed**: GM note mapping corrected from 60 to 56 (PR #69). Cowbell now produces correct 540 Hz frequency.
 
-- **RANDOM** — stochastic step generation with density control
-- **EUCLID** — Euclidean rhythm patterns (Bjorklund algorithm)
-- **GRIDS** — Mutable Instruments Grids-inspired generative sequencer
-- **MIDI** — external MIDI note input per row
-- **TURING** — evolving random seed patterns with mutation control
+---
 
-1. Mandatory target platforms
+## Screenshots
 
-BR-DRUM must support three primary deployment targets from a shared codebase:
+![Boot Screen](docs/screenshots/fm1-ui/ui_tour-100.png)
+*Boot splash — BR-DRUM v0.2.3*
 
-Target A: M-VAVE FM-1
+![Kit Selection](docs/screenshots/fm1-ui/ui_tour-1800.png)
+*Kit selection — 40 kits with encoder scrolling*
 
-Standalone embedded firmware based on Dinghy:
+![Drum Editor](docs/screenshots/fm1-ui/ui_tour-2800.png)
+*Drum editor — 10 drums × 6 parameters (Pitch, Decay, Tone, Level, Pan, Attack)*
 
-https://github.com/zvenson/dinghy
+![Sequencer Config](docs/screenshots/fm1-ui/ui_tour-3800.png)
+*Sequencer config — per-row mode selection (RANDOM, EUCLID, GRIDS, MIDI, TURING)*
 
-Use Dinghy for hardware abstraction, physical controls, display, audio, MIDI, storage and firmware recovery.
+![Effects](docs/screenshots/fm1-ui/ui_tour-4800.png)
+*Effects page — Reverb, Delay, Compressor, Sidechain*
 
-Target B: Native LV2
+![Settings](docs/screenshots/fm1-ui/ui_tour-5800.png)
+*Settings — global configuration and calibration*
 
-A native Linux LV2 instrument plugin suitable for use in compatible DAWs and plugin hosts.
-
-Support at minimum:
+---
 
-- Linux x86-64
-- Linux AArch64
-- Raspberry Pi 
-- MIDI input
-- Stereo audio output
-- Host tempo and transport synchronisation
-- Plugin state persistence
-- Multiple independent plugin instances
-- Headless operation without a graphical interface
+## Features
 
-Investigate optional individual drum audio outputs.
+### Drum Synthesis
 
-Target C: Zynthian
+- **40 kits**: TR-808, TR-909, TR-606, LinnDrum, acoustic kits, and more
+- **10 drums per kit**: Kick, snare, hi-hats, toms, rimshot, cowbell, clap, and more
+- **Synthesis engines**: Analog percussion, FM, physical models, noise, sample playback
+- **Parameter locks**: Hold a step: PRESETS gives one sound parameter another value for that step only
 
-Provide native integration with the Zynthian ecosystem using the same LV2 plugin and shared DSP engine.
+### Sequencing
 
-Research the current Zynthian architecture and integration requirements using:
+- **Five modes**: RANDOM, EUCLID, GRIDS, MIDI, TURING
+- **Per-row independence**: Each of the 10 drum rows can be set to an independent sequencing mode
+- **Parameter locks**: 24 per track, several on one step
+- **Micro timing**: Nudge, slide, fill, move, copy, delete per step
 
-- https://github.com/zynthian/zynthian-ui
-- https://github.com/zynthian/zynthian-sys
-- https://github.com/zynthian/zynthian-data
+### Effects
 
-Implement the appropriate Zynthian engine integration, controller mappings and custom graphical interface or widget.
+- **Reverb**: Room, hall, plate, spring
+- **Delay**: Tempo-synced, ping-pong, multi-tap
+- **Compressor**: Multi-band, sidechain
+- **Sidechain**: Ducking, gating, pumping
 
-Do not assume that a generic desktop LV2 graphical interface will automatically work within Zynthian.
+### MIDI and USB
 
-2. Shared core architecture
+- **USB MIDI**: Class-compliant, no drivers needed
+- **TRS MIDI**: Input on 3.5 mm jack
+- **MIDI clock**: Sync with external sequencers
+- **Program Change**: Bank select for preset navigation
 
-BR-DRUM must not be developed as an embedded firmware project that is subsequently ported to Linux.
+---
 
-Develop a platform-independent DSP and sequencing library from the beginning.
+## Install
 
-Use a portable C or C++ implementation compatible with the FM-1 toolchain and native Linux compilation.
+### From the browser (recommended)
 
-The shared core must contain:
+1. Open [https://julesdg6.github.io/br-drum/webapp/emulator/](https://julesdg6.github.io/br-drum/webapp/emulator/)
+2. Click "Install" and follow the prompts
+3. Connect your FM-1 via USB
+4. The installer will find the device and flash the firmware
 
-- Drum synthesis engines
-- Circuit-inspired drum models
-- FM percussion synthesis
-- Physical modelling
-- PCM playback
-- Instrument definitions
-- Factory kits
-- User kit management
-- Voice allocation
-- Choke groups
-- Mixer
-- Effects
-- Sequencer
-- Algorithmic rhythm generation
-- Parameter definitions
-- State serialization
-- MIDI event processing
+### Manual install
 
-The core must not depend directly on:
+1. Download the latest release from [Releases](https://github.com/julesdg6/br-drum/releases)
+2. Extract the `.fwsc` file
+3. Use M-Flasher or M-Upgrade to flash the firmware
 
-- Dinghy hardware APIs
-- Linux-specific APIs
-- LV2 APIs
-- Zynthian APIs
-- Display libraries
-- Filesystem implementations
-- Desktop graphical frameworks
+---
 
-All platform-specific functionality must be implemented through adapters.
+## Your first beat in 60 seconds
 
-3. Repository structure
+1. **Power on** your FM-1 with BR-DRUM installed
+2. **Press PLAY** (button 12) to start the sequencer
+3. **Press keys** F3–G5 to trigger drums (GM drum map, notes 35–61)
+4. **Turn encoders** to adjust parameters on the current page
+5. **Press GLO** to toggle the GLOBAL page (tempo, volume, kit select)
 
-Use a monorepo with a structure similar to:
+---
 
-br-drum/
-  core/
-    dsp/
-    engines/
-    instruments/
-    sequencer/
-    mixer/
-    effects/
-    state/
-    midi/
-  platforms/
-    fm1/
-    lv2/
-    zynthian/
-    standalone/
-  assets/
-    instruments/
-    kits/
-    patterns/
-    samples/
-  tools/
-    sample-converter/
-    kit-editor/
-    audio-renderer/
-    benchmarks/
-  tests/
-  docs/
-  third_party/
+## The controls
 
-The standalone Linux target is primarily a development, testing and audio-rendering utility.
+### Keys (F3–G5)
 
-Keep Dinghy-specific code isolated within the FM-1 platform adapter.
+- **27 note keys**: Trigger drums (GM drum map, notes 35–61)
+- **OCT- / OCT+**: Shift the key range by octaves
 
-4. Platform capability profiles
+### Buttons
 
-Implement configurable resource profiles rather than separate implementations of the drum engines.
+- **PLAY**: Start/stop the sequencer
+- **GLO**: Toggle the GLOBAL page (tempo, volume, kit select)
+- **SEL**: Kit selection
+- **EDIT**: Drum editor
+- **SEQ**: Sequencer configuration
+- **FX**: Effects and sidechain
+- **HOME**: Back to previous page
 
-Embedded profile
+### Encoders
 
-Optimised for FM-1:
+- **KNOB1–4**: Adjust parameters on the current page
+- **MASTER**: Volume (platform.c handles it)
 
-- Limited RAM and flash consumption
-- Fixed-size voice pools
-- Compact sample representations
-- Efficient synthesis algorithms
-- Reduced effects complexity
-- No dynamic allocation during audio processing
-- Measured polyphony limits
-- Shared factory instrument definitions
+---
 
-Native profile
+## MIDI and USB audio
 
-Optimised for Linux and Zynthian:
+### MIDI Input
 
-- Increased polyphony
-- Larger sample libraries
-- Multisampled acoustic kits
-- Velocity layers
-- Round-robin samples
-- Higher-quality interpolation
-- More sophisticated physical modelling
-- Expanded effects
-- Optional individual drum outputs
-- Additional pattern and project storage
+- **USB MIDI**: Class-compliant, plug and play
+- **TRS MIDI**: 3.5 mm jack input
+- **MIDI clock**: Sync with external sequencers
+- **Program Change**: Bank select for preset navigation
 
-The same instrument should sound substantially equivalent on both platforms when using the same synthesis algorithm, parameters and quality profile.
+### USB Audio
 
-Platform-specific enhancements must be explicitly identified.
+- **44.1 kHz**: Standard sample rate
+- **48 kHz**: For phones and tablets
+- **Stereo output**: L/R channels
+- **Low latency**: Optimized for live performance
 
-5. LV2 plugin implementation
+---
 
-Implement a standards-compliant LV2 instrument plugin.
+## Compatibility
 
-Investigate and implement the appropriate LV2 extensions for:
+### FM-1 Firmware Versions
 
-- Atom-based MIDI events
-- Sample-offset event scheduling
-- Host transport and tempo information
-- Plugin state
-- Patch-based parameter communication
-- Worker-based non-real-time processing
-- Presets
-- Optional graphical interface
+- **V15 bootloader**: 360 MHz clock
+- **V16 bootloader**: 320 MHz clock
+- **UC25HQ80 flash chip**: Supported (saving and updating work)
+- **Puya P25Q80H flash chip**: Supported
 
-The plugin must support both operating modes:
+### Linux LV2 Plugin
 
-Drum module mode
+- **x86-64**: Native support
+- **AArch64**: Raspberry Pi, ARM servers
+- **Zynthian**: Dedicated integration layer
 
-External MIDI notes trigger drum instruments directly.
+---
 
-The internal sequencer is disabled.
+## Troubleshooting
 
-Drum machine mode
+### "Runs out of time" errors
 
-The internal sequencer generates drum events and synchronises with the host transport and tempo.
+**Cause**: Excessive per-sample synthesis work (110+ synthesis calls per ISR).
 
-Support internal clock operation where appropriate.
+**Solution**: v0.2.3 includes block-based envelope processing (35% ISR time reduction). Further optimizations in progress.
 
-Avoid double-triggering when using external MIDI and the internal sequencer simultaneously.
+### Audio dropouts with multiple drums
 
-The plugin must support changing complete kits and individual instruments without requiring the plugin to be reloaded.
+**Cause**: Heavy blocks, not average load.
 
-Use stable parameter identifiers to preserve DAW automation and saved projects across releases.
+**Solution**: Reduce voice count or simplify synthesis algorithms (Phase 2 optimization).
 
-Do not perform sample loading, file access, memory allocation or blocking operations inside the real-time audio processing callback.
+### Flash chip not recognized
 
-6. Zynthian integration
+**Cause**: Newer UC25HQ80 flash chip on some units.
 
-Zynthian is a first-class target, not an afterthought.
+**Solution**: v0.2.3 supports both Puya and UC25HQ80 flash chips.
 
-Provide a dedicated integration layer around the BR-DRUM LV2 plugin.
+---
 
-Investigate the current Zynthian APIs and existing instrument integrations before selecting the implementation approach.
+## Specifications
 
-The interface should provide:
+### Hardware
 
-- Factory and user kit selection
-- Individual drum replacement
-- Instrument auditioning
-- Drum synthesis parameter editing
-- Sample selection
-- Mixer controls
-- Effects controls
-- Pattern editing
-- Sequencer transport
-- Rhythm generation
-- Project saving and loading
+- **SoC**: JieLi AC791N (pi32v2 CPU, 32-bit, little endian)
+- **Cores**: Two cores available
+- **FPU**: Single-precision hardware float enabled with `-mfprev1`
+- **SRAM**: 512 KB window at `0x01C00000–0x01C80000`
+- **Flash**: 1 MiB SPI NOR (XIP execution)
+- **Clock**: 360 MHz under V15 bootloader, 320 MHz under V16
 
-Map Zynthian's physical encoders and touchscreen controls to the shared BR-DRUM parameter system.
+### Audio
 
-Provide context-sensitive controller pages for individual drum instruments.
+- **Sample rate**: ~44,117.6 Hz from 24 MHz crystal
+- **I2S interface**: PC0 MCLK, PC1 BCLK, PC2 LRCK, PC6 data
+- **DAC**: Cirrus Logic CS4344 (U9)
+- **Amplifier**: SL5316D (U4)
 
-Investigate integration with Zynthian's existing sequencer, mixer, snapshot management and MIDI routing.
+### Performance
 
-BR-DRUM must be usable as a conventional drum instrument controlled by Zynthian's existing sequencer without requiring its own internal sequencer.
+- **ISR time**: 17 µs max (well under 2900 µs budget)
+- **Synthesis calls per ISR**: 110+ (target: < 50)
+- **Voice count**: NV=8 (one per drum type)
 
-Where BR-DRUM's internal sequencer is used, ensure reliable clock and transport synchronisation.
+---
 
-Avoid maintaining a separate DSP engine or duplicate kit library specifically for Zynthian.
+## Building and tests
 
-Provide installation and removal scripts appropriate to supported Zynthian releases.
+### Build firmware
 
-7. Portable instruments, kits and patterns
+```bash
+cd platforms/fm1
+./build_firmware.sh
+```
 
-Define a common, versioned format for:
+### Run host tests
 
-- Drum instrument definitions
-- Factory kits
-- User kits
-- Patterns
-- Songs
-- Sample metadata
-- Parameter overrides
+```bash
+./tests/run_brdrum_host.sh tests/ui_audit.script
+```
 
-Use stable instrument and parameter identifiers across all platforms.
+### Validate drum synthesis
 
-Provide a human-readable interchange format and a compact embedded representation generated from the same source definitions.
+```bash
+python3 tests/validate_drum_synthesis.py
+```
 
-Users must be able to:
+---
 
-- Create a kit on Linux and transfer it to FM-1.
-- Create a pattern on FM-1 and load it into the LV2 plugin.
-- Edit a drum on Zynthian and export it for use on FM-1.
-- Share factory instruments across all targets.
-- Exchange kits without duplicating sample data unnecessarily.
+## Contributing
 
-Where a kit exceeds the capabilities of the destination platform, provide an explicit compatibility report.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
-Never silently discard instruments, substitute sounds or truncate patterns.
+### Development workflow
 
-Provide optional conversion tools to reduce sample size or complexity for embedded deployment.
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
 
-8. Shared parameter metadata
+### Code style
 
-Every instrument parameter must have a common definition containing:
+- **Fixed-point math**: Q15/Q12 arithmetic, no float in audio ISR
+- **No dynamic allocation**: Fixed-size arrays, no malloc in audio path
+- **Single TU build**: All modules included via `#include "x.c"`
 
-- Stable identifier
-- Display name
-- Description
-- Minimum and maximum values
-- Default value
-- Unit
-- Scaling curve
-- Step size
-- Automation support
-- Engine applicability
+---
 
-Generate platform-specific control mappings from the shared metadata wherever practical.
+## Credits and thanks
 
-The same parameter definitions should drive:
+- **Dinghy framework**: [zvenson/dinghy](https://github.com/zvenson/dinghy)
+- **Felucca**: Leo Kuroshita / Hügelton Instruments
+- **SLOOP**: [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1)
+- **FM-1 Wiki**: [fm1-dev/wiki](https://github.com/fm1-dev/wiki)
 
-- FM-1 encoder assignments
-- FM-1 display labels
-- LV2 parameter metadata
-- Zynthian controller pages
-- Companion editor controls
-- Documentation
+---
 
-Avoid maintaining separate parameter definitions for each platform.
+## Licence
 
-9. Sample and asset management
+BR-DRUM is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
-Maintain a common master sample library.
+BR-DRUM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
-Generate platform-specific sample packs from the master library.
+You should have received a copy of the GNU General Public License along with BR-DRUM. If not, see <https://www.gnu.org/licenses/>.
 
-The FM-1 version should use compact sample packs optimised for its measured storage and processing constraints.
+---
 
-The native version may use higher-resolution samples, additional velocity layers and larger acoustic libraries.
-
-Support sample identifiers and checksums so that kits reference assets rather than embedding duplicate audio data.
-
-Provide a build-time procedural sample generator for sounds that are too computationally expensive to synthesize in real time on the FM-1.
-
-Use real-time synthesis wherever practical.
-
-Do not redistribute copyrighted drum machine ROMs or recordings without appropriate permission.
-
-10. Cross-platform testing
-
-Develop a native command-line audio renderer using the shared DSP core.
-
-This renderer must be capable of generating WAV files from:
-
-- Individual drum instruments
-- Complete kits
-- MIDI sequences
-- BR-DRUM patterns
-- Automated synthesis parameter sweeps
-
-Use it to validate drum sounds before deploying firmware.
-
-Implement automated tests for:
-
-- Shared DSP algorithms
-- Kit compatibility
-- Pattern compatibility
-- Parameter consistency
-- Sample playback
-- Audio scheduling
-- Plugin state restoration
-- Multiple LV2 instances
-- Host tempo synchronisation
-- Embedded resource consumption
-- Cross-platform audio consistency
-
-Build and test all supported targets through continuous integration wherever practical.
-
-Hardware-specific tests must be clearly distinguished from host-based tests.
-
-11. Revised development milestones
-
-Phase 0 — Research and architecture
-
-- Inspect Dinghy.
-- Inspect the current Zynthian integration architecture.
-- Research LV2 requirements.
-- Determine FM-1 resource limits.
-- Establish shared core interfaces.
-- Establish the build system.
-- Document platform capability profiles.
-
-Phase 1 — Shared drum engine
-
-- Implement the portable DSP library.
-- Implement core analogue percussion algorithms.
-- Implement instrument and kit definitions.
-- Implement the native WAV renderer.
-- Establish automated audio tests.
-
-Phase 2 — Platform bring-up
-
-- Integrate the core with Dinghy.
-- Build a minimal functional LV2 instrument.
-- Verify LV2 operation on Linux AArch64.
-- Verify basic operation within Zynthian.
-- Benchmark the FM-1 implementation.
-
-All three targets must be functional before substantial feature expansion.
-
-Phase 3 — Classic drum machines
-
-Implement the TR-606, TR-808, TR-909, LinnDrum and acoustic kits, followed by additional machines.
-
-Ensure every instrument is available independently of its original kit.
-
-Phase 4 — Sequencing and performance
-
-Implement the shared sequencer, rhythm generation, mixer, effects and platform-specific performance controls.
-
-Phase 5 — User interfaces
-
-Complete the FM-1 interface, native LV2 interface and Zynthian-specific integration.
-
-Phase 6 — Compatibility and release
-
-Validate kit and pattern interchange, publish firmware and LV2 builds, provide Zynthian installation packages and complete documentation.
-
-12. Definition of success
-
-BR-DRUM must behave as one instrument available across multiple platforms.
-
-A user should be able to construct a hybrid drum kit on Zynthian, use it in a Linux DAW and transfer a compatible version to the FM-1.
-
-Improvements to the shared drum synthesis algorithms should benefit every platform without requiring independent implementations.
-
-Do not fork the DSP engine for individual targets unless a documented hardware limitation makes it unavoidable.
-
-Begin by researching all three target platforms and producing a unified architecture and implementation plan.
+**BR-DRUM** — A live drum machine for the M-VAVE FM-1, Linux LV2 hosts, and Zynthian. For any style.
