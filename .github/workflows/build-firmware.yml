@@ -24,7 +24,8 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y build-essential cmake python3 git wget
+        sudo apt-get install -y build-essential cmake python3 git wget python3-pip
+        pip3 install Pillow
     
     - name: Install Dinghy and JieLi toolchain
       run: |
