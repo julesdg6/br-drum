@@ -15,6 +15,7 @@ typedef struct {
 } kit_select_state_t;
 
 void kit_select_init(kit_select_state_t* state);
+void kit_select_set_kit(kit_select_state_t* state, uint8_t kit);
 void kit_select_handle_input(kit_select_state_t* state, uint32_t btn_edges, int8_t knob_delta);
 void kit_select_draw(const kit_select_state_t* state);
 int kit_select_get_kit(const kit_select_state_t* state);

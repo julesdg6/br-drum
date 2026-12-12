@@ -51,8 +51,31 @@ static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {
 
 void kit_select_init(kit_select_state_t* state)
 {
-    state->current_kit = 0;
-    state->scroll_offset = 0;
+    extern uint8_t current_kit;
+    state->current_kit = current_kit;
+    state->scroll_offset = state->current_kit >= KIT_SELECT_VISIBLE_ROWS
+        ? state->current_kit - KIT_SELECT_VISIBLE_ROWS + 1 : 0;
+}
+
+void kit_select_set_kit(kit_select_state_t* state, uint8_t kit)
+{
+    extern uint8_t current_kit;
+    extern uint8_t current_kit_style;
+
+    state->current_kit = kit;
+    current_kit = kit;
+    switch (kit) {
+        case 5: current_kit_style = 1; break;  /* KIT_STYLE_808 */
+        case 6: current_kit_style = 2; break;  /* KIT_STYLE_909 */
+        case 7: current_kit_style = 3; break;  /* KIT_STYLE_606 */
+        default: current_kit_style = 4; break;  /* KIT_STYLE_GENERIC */
+    }
+
+    if (state->current_kit < state->scroll_offset) {
+        state->scroll_offset = state->current_kit;
+    } else if (state->current_kit >= state->scroll_offset + KIT_SELECT_VISIBLE_ROWS) {
+        state->scroll_offset = state->current_kit - KIT_SELECT_VISIBLE_ROWS + 1;
+    }
 }
 
 void kit_select_handle_input(kit_select_state_t* state, uint32_t btn_edges, int8_t knob_delta)
@@ -70,33 +93,7 @@ void kit_select_handle_input(kit_select_state_t* state, uint32_t btn_edges, int8
             state->current_kit = 0;
         }
         
-        /* Update global kit selection for audio engine */
-        extern uint8_t current_kit;
-        current_kit = state->current_kit;
-        
-        /* Update kit style for synthesis (Issue #28) */
-        extern uint8_t current_kit_style;
-        switch (state->current_kit) {
-            case 5:  /* 808 */
-                current_kit_style = 1;  /* KIT_STYLE_808 */
-                break;
-            case 6:  /* 909 */
-                current_kit_style = 2;  /* KIT_STYLE_909 */
-                break;
-            case 7:  /* 606 */
-                current_kit_style = 3;  /* KIT_STYLE_606 */
-                break;
-            default:
-                current_kit_style = 4;  /* KIT_STYLE_GENERIC */
-                break;
-        }
-        
-        /* Adjust scroll offset to keep current kit visible */
-        if (state->current_kit < state->scroll_offset) {
-            state->scroll_offset = state->current_kit;
-        } else if (state->current_kit >= state->scroll_offset + KIT_SELECT_VISIBLE_ROWS) {
-            state->scroll_offset = state->current_kit - KIT_SELECT_VISIBLE_ROWS + 1;
-        }
+        kit_select_set_kit(state, (uint8_t)state->current_kit);
     }
 }
 
