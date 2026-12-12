@@ -117,7 +117,7 @@ uint8_t current_pattern_slot = 0;  /* Current pattern save/load slot (Task 6 das
 
 static void play_drum(uint8_t type, uint8_t velocity);  /* forward declaration for app_audio */
 
-#define NV 8u                                   /* voices (one per drum type, polyphony 1 each) */
+#define NV 6u                                   /* shared voices, one per sounding drum type */
 #define FS_LOCAL 44100u                        /* sample rate (platform.c defines FS too, but be explicit) */
 
 /* Drum types (GM drum map notes 35..61, but we'll use our own enum for clarity) */
@@ -156,12 +156,13 @@ static inline int32_t hpf_process(lpf_t* f, int32_t input, uint16_t cutoff)
     return input - lp;
 }
 
-/* Voice state: one per drum type, fixed allocation (no malloc) */
+/* Voice state: shared fixed allocation (no malloc) */
 typedef struct {
     volatile uint32_t trigger;                 /* set by main loop when a note comes in */
     volatile uint8_t velocity;                 /* 0..127 */
     uint32_t phase;                            /* oscillator phase accumulator (for synthesis) */
     uint32_t env_phase;                        /* envelope counter */
+    uint32_t trigger_order;                    /* trigger sequence for voice stealing */
     uint32_t sweep_increment;                 /* control-rate phase increment */
     int32_t kick_envelope;                    /* control-rate kick decay */
     int32_t amp;                               /* current amplitude (Q15) */
@@ -178,6 +179,7 @@ typedef struct {
 } voice_t;
 
 static voice_t voices[NV];                     /* static allocation, zeroed at boot */
+static uint32_t voice_sequence;
 
 /* Noise generator (for snare, hats, clap): a simple LFSR */
 static uint32_t noise_reg = 0xACE1u;           /* seed (non-zero) */
@@ -888,12 +890,14 @@ static void play_drum(uint8_t type, uint8_t velocity)
     if (selected == NV) {
         selected = 0;
         for (v = 1; v < NV; v++) {
-            if (voices[v].env_phase > voices[selected].env_phase)
+            if (voice_sequence - voices[v].trigger_order >
+                voice_sequence - voices[selected].trigger_order)
                 selected = v;
         }
     }
 
     voice_t *voice = &voices[selected];
+    voice->trigger_order = ++voice_sequence;
     voice->type = type;
     voice->velocity = velocity;
     if (current_kit == KIT_ACOUSTIC) {
@@ -1141,8 +1145,7 @@ static void app_main(void)
                 int note = 35 + k + (octave_shift * 12);
                 if (note < 35) note = 35;
                 if (note > 81) note = 81;
-                uint8_t drum = note_to_drum((uint8_t)note);
-                play_drum(drum, 100);          /* fixed velocity for panel keys */
+                play((uint32_t)note, 100);     /* fixed velocity for panel keys */
             }
         }
         
@@ -1275,7 +1278,9 @@ static void play(uint32_t note, uint32_t vel)
 {
     if (note > 81 || !vel) return;
     uint8_t drum = note_to_drum((uint8_t)note);
+    fm1_irq_off();
     play_drum(drum, (uint8_t)vel);
+    fm1_irq_on();
 }
 
 static void stop(uint32_t note)
@@ -1286,10 +1291,12 @@ static void stop(uint32_t note)
 static void all_off(void)
 {
     uint32_t v;
+    fm1_irq_off();
     for (v = 0; v < NV; v++) {
         voices[v].active = 0;
         voices[v].trigger = 0;
     }
+    fm1_irq_on();
 }
 
 /* TEST: Direct drum trigger for synthesis verification (Issue #55) */

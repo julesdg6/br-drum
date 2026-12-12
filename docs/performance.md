@@ -144,9 +144,17 @@ static void profile_filter(void) {
 |------|--------|-------------|------------|-------------|
 | 2026-12-11 | Phase 1: Block-based envelope processing | 26 | 17 | **35%** |
 | TBD | Phase 2: Simplify synthesis algorithms | TBD | TBD | Target: 50-70% |
-| TBD | Phase 3: Reduce voice count (NV=8→4) | TBD | TBD | Target: 25-50% |
+| TBD | Phase 3: Reduce voice count (NV=8→6) | TBD | TBD | 25% fewer maximum voice render iterations; timing pending |
 | TBD | Phase 4: Sample playback verification | TBD | TBD | Target: Eliminate synthesis |
 | TBD | Phase 5: Precompute constants | TBD | TBD | Target: Remove math from hot path |
+
+The six-voice pool retains headroom for typical kick, snare, hi-hat and tom
+patterns. Retriggers reuse the same drum's voice; when all voices are occupied,
+the least recently triggered voice is replaced, including during simultaneous
+bursts. Patterns with six or fewer active drums do not gain a proportional
+reduction in synthesis calls, because inactive voices were already skipped.
+Hardware timing and listening tests are still needed to evaluate dense patterns
+and audible effects of stealing.
 
 ---
 
