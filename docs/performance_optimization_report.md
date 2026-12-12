@@ -1,5 +1,31 @@
 # BR-DRUM Performance Optimization Report
 
+## Phase 2 follow-up
+
+FM-1 kick and tom pitch sweeps now update every 32 samples using 32-bit
+arithmetic; the 808 kick decay also runs at that control rate after its
+sample-rate attack. The old band-pass calculation cancelled its own filter
+output and accessed beyond the voice's filter state; it is now the equivalent
+half-amplitude operation. Voice allocation also allows different drums to
+sound concurrently, and finished envelopes stop silent voices.
+
+On the Dinghy host, an isolated 808 kick had 0.9995 correlation with the
+previous render (RMS difference 210 on a 16-bit scale). A 30-second repeated
+kick run reported maxima of 35 µs before and 23 µs after on one host run;
+these are not FM-1 cycle measurements. Four simultaneous MIDI drums were
+also rendered on the host. The FM-1 toolchain and SDK were unavailable for
+target builds and emulator/hardware deadline measurements.
+
+The existing synthesis counter counts rendered voice-samples, not expensive
+control updates. A full 256-frame callback with one active voice necessarily
+counts 256; the proposed fewer-than-50 target cannot be inferred from this
+counter or met by reducing control calculations alone. Verify target cycles
+and underruns with at least four voices before declaring the performance
+criteria met.
+
+For the optional Dinghy integration tests, configure CMake with
+`-DDINGHY_ROOT=/path/to/dinghy` and run `ctest -R fm1_`.
+
 **Date**: 2026-12-11  
 **Version**: v0.2.3  
 **Status**: Phase 1 Complete, Phases 2-5 Planned

@@ -1,6 +1,18 @@
 # BR-DRUM Tests
 # CTest-based unit and integration tests
 
+add_executable(test_fm1_synth_control test_fm1_synth_control.c)
+add_test(NAME fm1_synth_control_tests COMMAND test_fm1_synth_control)
+
+set(DINGHY_ROOT "" CACHE PATH "Dinghy source directory for FM-1 host tests")
+if(DINGHY_ROOT)
+    add_executable(test_fm1_firmware test_fm1_firmware.c)
+    target_compile_definitions(test_fm1_firmware PRIVATE DINGHY_HOST _POSIX_C_SOURCE=200809L)
+    target_include_directories(test_fm1_firmware PRIVATE
+        ${DINGHY_ROOT}/firmware/hal ${DINGHY_ROOT}/firmware/src ${DINGHY_ROOT}/firmware/gen)
+    add_test(NAME fm1_firmware_tests COMMAND test_fm1_firmware)
+endif()
+
 # DSP primitives tests
 add_executable(test_dsp test_dsp.c
     ${CMAKE_SOURCE_DIR}/core/dsp/oscillator.c
