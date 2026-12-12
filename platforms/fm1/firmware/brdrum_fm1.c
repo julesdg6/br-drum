@@ -161,6 +161,30 @@ static inline int32_t hpf_process(lpf_t* f, int32_t input, uint16_t cutoff)
     return input - lp;
 }
 
+/* Bandpass filter for noise-based drums (snare, clap, rimshot)
+ * Two-pole state-variable filter topology for smooth response */
+typedef struct {
+    int32_t state1, state2;  /* Filter states (Q15) */
+} bpf_state_t;
+
+static int32_t bpf_process(bpf_state_t* f, int32_t input, uint16_t center_freq_hz) {
+    /* Simple two-pole bandpass approximation using cascaded one-poles
+     * center_freq_hz: approximate center frequency (not precise, but better than nothing)
+     * For 44.1kHz sample rate, convert Hz to Q15 coefficient */
+    uint32_t coeff = (uint32_t)((float)center_freq_hz * 65536.0f / 44100.0f);
+    if (coeff > 32767) coeff = 32767;
+    
+    /* High-pass section: remove DC and very low frequencies */
+    int32_t hp_out = input - f->state1;
+    f->state1 += (hp_out * (int32_t)coeff) >> 15;
+    
+    /* Low-pass section: remove very high frequencies */
+    int32_t lp_out = f->state2 + ((hp_out - f->state2) * (int32_t)coeff) >> 15;
+    f->state2 = lp_out;
+    
+    return lp_out;
+}
+
 /* Voice state: shared fixed allocation (no malloc) */
 typedef struct {
     volatile uint32_t trigger;                 /* set by main loop when a note comes in */
@@ -181,21 +205,23 @@ typedef struct {
     
     /* Filter state for improved synthesis */
     lpf_t lpf;                                 /* Low-pass filter state */
+    bpf_state_t bpf;                           /* Band-pass filter state (for noise drums) */
 } voice_t;
 
 static voice_t voices[NV];                     /* static allocation, zeroed at boot */
 static uint32_t voice_sequence;
 
-/* Noise generator (for snare, hats, clap): a simple LFSR */
+/* Noise generator (for snare, hats, clap): 32-bit LFSR for smoother noise */
 static uint32_t noise_reg = 0xACE1u;           /* seed (non-zero) */
 
 static int32_t noise_next(void)
 {
-    /* 16-bit LFSR: taps at 16, 14, 13, 11 (polynomial x^16 + x^14 + x^13 + x^11 + 1) */
-    uint32_t bit = ((noise_reg >> 0) ^ (noise_reg >> 2) ^ (noise_reg >> 3) ^ (noise_reg >> 5)) & 1u;
-    noise_reg = (noise_reg >> 1) | (bit << 15);
-    /* Scale to ~50% to leave headroom */
-    return ((int32_t)((int16_t)noise_reg)) >> 1;
+    /* 32-bit LFSR: taps at 32, 22, 2, 1 (polynomial x^32 + x^22 + x^2 + x + 1)
+     * Provides much smoother noise distribution than 16-bit version */
+    uint32_t bit = ((noise_reg >> 31) ^ (noise_reg >> 21) ^ (noise_reg >> 1) ^ noise_reg) & 1u;
+    noise_reg = (noise_reg >> 1) | (bit << 31);
+    /* Scale to Q15 range with better distribution */
+    return (int32_t)((int16_t)(noise_reg >> 16));
 }
 
 /* Sine wave from phase */
@@ -237,12 +263,6 @@ static int32_t square(uint32_t ph)
 
 /* Current kit style (derived from current_kit) */
 uint8_t current_kit_style = KIT_STYLE_808;  /* Non-static so ui_kit_select.c can update it */
-
-/* Improved envelope with proper ADSR */
-static int32_t bpf_process(int32_t input) {
-    /* The previous implementation returned (input - lp + lp) / 2. */
-    return input >> 1;
-}
 
 /* Improved kick synthesis: 808-style sine sweep with resonance */
 static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
@@ -293,8 +313,8 @@ static int32_t synth_kick_909(voice_t* voice, uint8_t velocity) {
         sample += noise_next() >> 2;  /* More noise for attack */
     }
     
-    /* Band-pass filter for tighter character */
-    sample = bpf_process(sample);
+    /* Band-pass filter for tighter character (centered around 200Hz for kick punch) */
+    sample = bpf_process(&voice->bpf, sample, 200);
     
     return sample;
 }
@@ -334,8 +354,8 @@ static int32_t synth_snare_909(voice_t* voice, uint8_t velocity) {
     /* Mix body and noise (60% noise, 40% body for 909 character) */
     int32_t mixed = ((noise_comp * 3) + (body * 2)) >> 2;
     
-    /* Band-pass filter to tighten the sound */
-    mixed = bpf_process(mixed);
+    /* Band-pass filter to tighten the sound (centered around 400Hz for snare body) */
+    mixed = bpf_process(&voice->bpf, mixed, 400);
     
     return mixed;
 }
@@ -370,31 +390,25 @@ static int32_t synth_snare_606(voice_t* voice, uint8_t velocity) {
     /* Noise-heavy for raw 606 character (70% noise, 30% body) */
     int32_t mixed = ((noise_comp * 7) + (body)) >> 3;
     
-    /* Tight bandpass for sharper attack */
-    mixed = bpf_process(mixed);
+    /* Tight bandpass for sharper attack (centered around 500Hz for 606 snare) */
+    mixed = bpf_process(&voice->bpf, mixed, 500);
     
     return mixed;
 }
 
 /* Improved hi-hat synthesis: bandpass-filtered noise for realistic hi-hat range */
 static int32_t synth_hat(voice_t* voice, uint8_t velocity, uint8_t closed) {
-    /* Generate noise */
+    /* Generate noise with better distribution from 32-bit LFSR */
     int32_t raw_noise = noise_next();
     
-    /* Low-pass filter to remove very high frequencies (cutoff ~10kHz) */
-    /* This prevents the dominant frequency from being too high */
-    int32_t lp = lpf_process(&voice->lpf, raw_noise, 7500);  /* ~10kHz cutoff */
+    /* Apply bandpass filter centered around 8kHz for hi-hat character
+     * This removes excessive high frequencies (>12kHz) that cause harshness */
+    int32_t filtered = bpf_process(&voice->bpf, raw_noise, 8000);
     
-    /* High-pass filter to remove low frequencies (cutoff ~6kHz) */
-    /* Use hpf_process on the LP output */
-    static int32_t prev_hp = 0;
-    int32_t hp = lp - prev_hp;
-    prev_hp = lp;
+    /* Add slight low-pass to further tame the highs */
+    int32_t lp = lpf_process(&voice->lpf, filtered, 9000);  /* ~12kHz cutoff */
     
-    /* Mix for metallic character */
-    int32_t sample = (lp * 2 + hp) >> 2;
-    
-    return sample;
+    return lp;
 }
 
 /* Improved tom synthesis: pitch modulation during decay */
@@ -456,8 +470,8 @@ static int32_t synth_rim(voice_t* voice, uint8_t velocity) {
     /* Mix square and noise */
     int32_t sample = (square_component + noise_component) >> 1;
     
-    /* Band-pass filter for tightness */
-    sample = bpf_process(sample);
+    /* Band-pass filter for tightness (centered around 600Hz for rimshot click) */
+    sample = bpf_process(&voice->bpf, sample, 600);
     
     return sample;
 }
@@ -729,6 +743,8 @@ static void app_audio(int32_t *out, uint32_t n)
             voice->env_phase = 0;
             voice->amp = 32767;
             voice->lpf.state = 0;
+            voice->bpf.state1 = 0;  /* Reset bandpass filter state */
+            voice->bpf.state2 = 0;
             /* Reset sample playback position for new trigger */
             voice->sample_pos = 0;
             
