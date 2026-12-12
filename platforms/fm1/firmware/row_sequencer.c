@@ -257,13 +257,17 @@ void row_seq_tick(row_sequencer_t* seq, uint32_t num_samples)
                 uint8_t triggers = grids_get_triggers(seq->grids);
                 uint8_t accents = grids_get_accents(seq->grids);
                 
-                /* Map row index to Grids part (0-2 for BD/SD/HH, others use modulo) */
-                uint8_t part = i % 3;
-                if (triggers & (1u << part)) {
-                    row->triggered = 1;
-                }
-                if (accents & (1u << part)) {
-                    row->accent = 1;
+                /* Map row index to Grids part (0-2 for BD/SD/HH only)
+                 * Rows 3-9 are disabled by default to prevent multiple voices
+                 * triggering the same part simultaneously (issue #109) */
+                if (i < 3) {
+                    uint8_t part = i;  /* Row 0->BD, Row 1->SD, Row 2->HH */
+                    if (triggers & (1u << part)) {
+                        row->triggered = 1;
+                    }
+                    if (accents & (1u << part)) {
+                        row->accent = 1;
+                    }
                 }
             }
             break;
