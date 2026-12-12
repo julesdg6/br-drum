@@ -266,31 +266,33 @@ uint8_t current_kit_style = KIT_STYLE_808;  /* Non-static so ui_kit_select.c can
 
 /* Improved kick synthesis: 808-style sine sweep with resonance */
 static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
-    /* 808 kick: starts at ~60Hz, sweeps down to ~50Hz over 100ms */
-    /* Use voice->env_phase as the counter (per-voice, not shared) */
+    /* 808 kick: starts at ~65Hz, sweeps down to ~55Hz over 100ms */
+    /* Match real 808 spectral characteristics: deep, bassy, minimal highs */
     
     if ((voice->env_phase & 31u) == 0u) {
-        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 60u, 50u);
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 65u, 55u);
         voice->sweep_increment = synth_phase_increment(freq);
     }
     voice->phase += voice->sweep_increment;
     
-    /* Generate sine wave - ensure it oscillates properly */
+    /* Generate sine wave - pure tone for deep bass character */
     int32_t sample = sine(voice->phase);
-    
-    /* Low-pass filter for warmth */
-    sample = lpf_process(&voice->lpf, sample, 6000);
     
     /* Apply curved decay envelope based on env_phase */
     if (voice->env_phase <= FS_LOCAL / 1000u || (voice->env_phase & 31u) == 0u)
         voice->kick_envelope = synth_kick_envelope(voice->env_phase);
     sample = (sample * voice->kick_envelope) >> 15;
 
-    /* A short, independently decaying click remains audible during the attack. */
+    /* Add filtered click for attack punch - low-passed to keep it bassy */
+    /* Real 808s have minimal high-frequency content (<5% above 2kHz) */
     if (voice->env_phase < FS_LOCAL / 500u) {
-        int32_t click = noise_next() >> 1;
-        sample += (click * (int32_t)(FS_LOCAL / 500u - voice->env_phase)) /
-                  (int32_t)(FS_LOCAL / 500u);
+        int32_t noise = noise_next();
+        /* Low-pass filter at ~400Hz to remove harsh highs */
+        noise = lpf_process(&voice->lpf, noise, 300);
+        /* Scale down and add with envelope decay */
+        int32_t click = (noise * (int32_t)(FS_LOCAL / 500u - voice->env_phase)) /
+                        (int32_t)(FS_LOCAL / 500u) >> 2;
+        sample += click;
     }
     
     return sample;
