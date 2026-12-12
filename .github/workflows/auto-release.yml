@@ -1,0 +1,152 @@
+name: Auto Version Bump and Release
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+        fetch-depth: 0
+    
+    - name: Read current version
+      id: version
+      run: |
+        if [ -f VERSION ]; then
+          CURRENT=$(cat VERSION)
+        else
+          CURRENT="0.2.5"
+        fi
+        echo "current=$CURRENT" >> $GITHUB_OUTPUT
+        
+        # Parse and increment patch version
+        IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+        PATCH=$((PATCH + 1))
+        NEW="$MAJOR.$MINOR.$PATCH"
+        echo "new=$NEW" >> $GITHUB_OUTPUT
+        
+        COMMIT_HASH=$(git rev-parse --short HEAD)
+        BUILD_VERSION="v${NEW}-${COMMIT_HASH}"
+        echo "build_version=$BUILD_VERSION" >> $GITHUB_OUTPUT
+    
+    - name: Update VERSION file
+      run: |
+        echo "${{ steps.version.outputs.new }}" > VERSION
+    
+    - name: Commit version bump
+      run: |
+        git config user.name "GitHub Action"
+        git config user.email "action@github.com"
+        git add VERSION
+        git commit -m "chore: bump version to ${{ steps.version.outputs.new }} [skip ci]"
+        git push origin master
+    
+    - name: Create tag
+      run: |
+        git tag "v${{ steps.version.outputs.new }}"
+        git push origin "v${{ steps.version.outputs.new }}"
+    
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake python3 git wget python3-pip
+        pip3 install Pillow
+    
+    - name: Install Dinghy and JieLi toolchain
+      run: |
+        cd ~
+        git clone https://github.com/zvenson/dinghy.git
+        cd dinghy
+        chmod +x tools/get_toolchain.sh
+        ./tools/get_toolchain.sh
+    
+    - name: Download JieLi AC79 SDK
+      run: |
+        cd ~
+        git clone https://github.com/jeffreywugz/fw-AC79_AIoT_SDK.git
+    
+    - name: Build firmware with version define
+      run: |
+        cd platforms/fm1
+        chmod +x build_firmware.sh
+        export CFLAGS="-DAPP_VERSION=\\\"${{ steps.version.outputs.build_version }}\\\""
+        ./build_firmware.sh
+    
+    - name: Check build output
+      run: |
+        if [ ! -f build/fm1/brdrum.fwsc ]; then
+          echo "Error: Firmware build failed"
+          exit 1
+        fi
+    
+    - name: Copy firmware to webapp
+      run: |
+        cp build/fm1/brdrum.fwsc webapp/emulator/brdrum.fwsc
+        cp build/fm1/brdrum.bin webapp/emulator/brdrum.bin
+    
+    - name: Update emulator page version
+      run: |
+        sed -i "s/const FIRMWARE_VERSION = '[^']*';/const FIRMWARE_VERSION = '${{ steps.version.outputs.build_version }}';/" \
+          webapp/emulator/index.html
+    
+    - name: Commit firmware and version update
+      run: |
+        git config user.name "GitHub Action"
+        git config user.email "action@github.com"
+        git add webapp/emulator/brdrum.fwsc webapp/emulator/brdrum.bin webapp/emulator/index.html
+        git diff --staged --quiet || git commit -m "build: firmware ${{ steps.version.outputs.build_version }} [skip ci]"
+        git push origin master
+    
+    - name: Create release
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: *** secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: v${{ steps.version.outputs.new }}
+        release_name: Release v${{ steps.version.outputs.new }}
+        body: |
+          Automated build from master branch.
+          
+          **Version:** ${{ steps.version.outputs.build_version }}
+          **Commit:** ${{ github.sha }}
+          
+          ## Installation
+          
+          1. Download `brdrum.fwsc` below
+          2. Use the [web installer](https://julesdg6.github.io/br-drum/webapp/emulator/) or M-Flasher to install
+          3. Your FM-1 will reboot with the new firmware
+        draft: false
+        prerelease: false
+    
+    - name: Upload release assets
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: *** secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: build/fm1/brdrum.fwsc
+        asset_name: brdrum.fwsc
+        asset_content_type: application/octet-stream
+    
+    - name: Upload firmware artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: fm1-firmware
+        path: |
+          build/fm1/brdrum.fwsc
+          build/fm1/brdrum.bin
+        retention-days: 30
+    
+    - name: Upload Pages artifact
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: '.'
+    
+    - name: Deploy to GitHub Pages
+      uses: actions/deploy-pages@v4
