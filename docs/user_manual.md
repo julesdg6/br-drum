@@ -177,7 +177,7 @@ Send MIDI CC#123 (All Notes Off) or Program Change to silence all voices.
 
 - **Sample Rate**: 44.1 kHz
 - **Bit Depth**: 16-bit Q15 fixed-point (no FPU)
-- **Polyphony**: 8 voices (one per drum type)
+- **Polyphony**: 6 shared voices (one per drum type); additional simultaneous hits replace the oldest voice.
 - **Latency**: < 5ms (audio ISR budget: 2900µs per 256-sample block)
 - **Storage**: 8 pattern slots × 16KB each (via Dinghy store.h)
 - **Display**: ST7789 240×240, 16-bit color

@@ -89,6 +89,37 @@ int main(void)
     CHECK(voices[1].env_phase == 256);
     CHECK(voices[0].env_phase == 512);
 
+    CHECK(NV == 6u);
+    memset(voices, 0, sizeof(voices));
+    for (unsigned d = 0; d < NV; d++)
+        play_drum(types[d], 127);
+    play_drum(types[0], 100);
+    play_drum(types[6], 127);
+    play_drum(types[7], 127);
+    CHECK(voices[0].type == types[0] && voices[0].velocity == 100);
+    CHECK(voices[1].type == types[6] && voices[2].type == types[7]);
+    for (unsigned v = 0; v < NV; v++)
+        CHECK(voices[v].trigger);
+    memset(out, 0, sizeof(out));
+    app_audio(out, 256);
+    for (unsigned v = 0; v < NV; v++)
+        CHECK(voices[v].active && voices[v].env_phase == 256);
+
+    voices[4].active = 0;
+    play_drum(types[8], 127);
+    CHECK(voices[4].trigger && voices[4].type == types[8]);
+    play_drum(types[9], 127);
+    CHECK(voices[3].trigger && voices[3].type == types[9]);
+    CHECK(voices[4].type == types[8]);
+
+    memset(voices, 0, sizeof(voices));
+    voice_sequence = UINT32_MAX - 2u;
+    for (unsigned d = 0; d < NV; d++)
+        play_drum(types[d], 127);
+    play_drum(types[6], 127);
+    CHECK(voices[0].trigger && voices[0].type == types[6]);
+    CHECK(voices[1].type == types[1]);
+
     memset(voices, 0, sizeof(voices));
     current_kit = 1;
     current_kit_style = KIT_STYLE_808;
