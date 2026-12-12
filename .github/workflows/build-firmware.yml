@@ -1,0 +1,71 @@
+name: Build FM-1 Firmware
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'platforms/fm1/**'
+      - '.github/workflows/build-firmware.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-firmware:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake python3
+    
+    - name: Build firmware
+      run: |
+        cd platforms/fm1
+        chmod +x build_firmware.sh
+        ./build_firmware.sh
+    
+    - name: Check build output
+      run: |
+        ls -lh build/fm1/
+        file build/fm1/brdrum.fwsc
+        file build/fm1/brdrum.bin
+    
+    - name: Copy firmware to webapp
+      run: |
+        cp build/fm1/brdrum.fwsc webapp/emulator/
+        cp build/fm1/brdrum.bin webapp/emulator/
+        ls -lh webapp/emulator/
+    
+    - name: Update version in emulator
+      run: |
+        cd webapp/emulator
+        chmod +x update_version.sh
+        ./update_version.sh
+    
+    - name: Commit firmware updates
+      run: |
+        git config user.name "GitHub Action"
+        git config user.email "action@github.com"
+        git add webapp/emulator/brdrum.fwsc webapp/emulator/brdrum.bin
+        git diff --staged --quiet || git commit -m "build: update firmware artifacts [skip ci]"
+        git push
+    
+    - name: Upload firmware artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: fm1-firmware
+        path: |
+          build/fm1/brdrum.fwsc
+          build/fm1/brdrum.bin
+        retention-days: 30
+    
+    - name: Deploy to GitHub Pages
+      uses: actions/deploy-pages@v4
