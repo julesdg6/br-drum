@@ -60,6 +60,20 @@ int main(void)
     CHECK(voices[0].env_phase == 512);
 
     memset(voices, 0, sizeof(voices));
+    voices[1].trigger = 123;
+    (void)synth_snare_909(&voices[0], 127);
+    CHECK(voices[1].trigger == 123);
+
+    memset(voices, 0, sizeof(voices));
+    current_kit_style = KIT_STYLE_909;
+    play_drum(DRUM_KICK, 127);
+    for (unsigned block = 0; block < 90; block++) {
+        memset(out, 0, sizeof(out));
+        app_audio(out, 256);
+    }
+    CHECK(!voices[0].active);
+
+    memset(voices, 0, sizeof(voices));
     current_kit = KIT_ACOUSTIC;
     play_drum(DRUM_KICK, 127);
     CHECK(voices[0].sample_data == SAMPLE_KICK);
