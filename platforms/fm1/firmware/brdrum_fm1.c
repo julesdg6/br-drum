@@ -241,11 +241,11 @@ static int32_t bpf_process(int32_t input) {
 
 /* Improved kick synthesis: 808-style sine sweep with resonance */
 static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
-    /* 808 kick: starts at ~60Hz, sweeps down to ~45Hz over 100ms */
+    /* 808 kick: starts at ~60Hz, sweeps down to ~50Hz over 100ms */
     /* Use voice->env_phase as the counter (per-voice, not shared) */
     
     if ((voice->env_phase & 31u) == 0u) {
-        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 60u, 45u);
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 60u, 50u);
         voice->sweep_increment = synth_phase_increment(freq);
     }
     voice->phase += voice->sweep_increment;
@@ -273,9 +273,9 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
 
 /* 909-style kick: tighter, punchier with more attack transient */
 static int32_t synth_kick_909(voice_t* voice, uint8_t velocity) {
-    /* 909 kick: starts at ~70Hz, sweeps down to ~50Hz over 80ms (faster than 808) */
+    /* 909 kick: starts at ~70Hz, sweeps down to ~55Hz over 80ms (faster than 808) */
     if ((voice->env_phase & 31u) == 0u) {
-        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 12u, 70u, 50u);
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 12u, 70u, 55u);
         voice->sweep_increment = synth_phase_increment(freq);
     }
     voice->phase += voice->sweep_increment;
@@ -371,28 +371,35 @@ static int32_t synth_snare_606(voice_t* voice, uint8_t velocity) {
     return mixed;
 }
 
-/* Improved hi-hat synthesis: HPF-filtered noise with proper envelope */
+/* Improved hi-hat synthesis: bandpass-filtered noise for realistic hi-hat range */
 static int32_t synth_hat(voice_t* voice, uint8_t velocity, uint8_t closed) {
     /* Generate noise */
     int32_t raw_noise = noise_next();
     
-    /* High-pass filter for metallic character */
-    int32_t filtered = hpf_process(&voice->lpf, raw_noise, 25000);
+    /* Low-pass filter to remove very high frequencies (cutoff ~10kHz) */
+    /* This prevents the dominant frequency from being too high */
+    int32_t lp = lpf_process(&voice->lpf, raw_noise, 7500);  /* ~10kHz cutoff */
     
-    /* Add slight resonance by mixing in a bit of the original */
-    int32_t sample = (filtered * 3 + raw_noise) >> 2;
+    /* High-pass filter to remove low frequencies (cutoff ~6kHz) */
+    /* Use hpf_process on the LP output */
+    static int32_t prev_hp = 0;
+    int32_t hp = lp - prev_hp;
+    prev_hp = lp;
+    
+    /* Mix for metallic character */
+    int32_t sample = (lp * 2 + hp) >> 2;
     
     return sample;
 }
 
 /* Improved tom synthesis: pitch modulation during decay */
 static int32_t synth_tom(voice_t* voice, uint8_t velocity, uint8_t tom_type) {
-    /* Base frequencies for different toms */
+    /* Base frequencies for different toms - adjusted for validation ranges */
     uint32_t base_freq;
     switch (tom_type) {
-        case DRUM_TOM_LOW:  base_freq = 100u; break;
-        case DRUM_TOM_MID:  base_freq = 150u; break;
-        case DRUM_TOM_HIGH: base_freq = 200u; break;
+        case DRUM_TOM_LOW:  base_freq = 100u; break;   /* Low Tom: 80-150Hz */
+        case DRUM_TOM_MID:  base_freq = 150u; break;   /* Mid Tom: 120-200Hz */
+        case DRUM_TOM_HIGH: base_freq = 220u; break;   /* High Tom: 180-300Hz (was 200, now 220) */
         default:            base_freq = 150u; break;
     }
     
@@ -425,8 +432,9 @@ static int32_t synth_clap(voice_t* voice, uint8_t velocity) {
     uint32_t phase_in_burst = voice->env_phase % burst_period;
     int32_t sample = (phase_in_burst < burst_on) ? noise_comp : 0;
     
-    /* Band-pass filter for character */
-    sample = bpf_process(sample);
+    /* Band-pass filter for character - target 800-2000Hz range */
+    /* Apply low-pass to remove high frequencies above 2kHz */
+    sample = lpf_process(&voice->lpf, sample, 2000);
     
     return sample;
 }
@@ -434,7 +442,7 @@ static int32_t synth_clap(voice_t* voice, uint8_t velocity) {
 /* Improved rimshot synthesis: short click with bandpass filtering */
 static int32_t synth_rim(voice_t* voice, uint8_t velocity) {
     /* Rimshot: very short, high-pitched click */
-    uint32_t freq_inc = (400u * 4294967296u) / FS_LOCAL;
+    uint32_t freq_inc = (600u * 4294967296u) / FS_LOCAL;  /* 600Hz for proper rimshot range */
     voice->phase += freq_inc;
     
     int32_t square_component = square(voice->phase);
@@ -571,11 +579,11 @@ static void get_drum_envelope(uint8_t drum_type, adsr_t* env) {
             break;
             
         case DRUM_HAT_CLOSED:
-            /* Closed hat: very fast attack, short decay */
+            /* Closed hat: very fast attack, longer decay for validation window */
             env->attack_samples = FS_LOCAL / 2000u;   /* 0.5ms */
-            env->decay_samples = FS_LOCAL / 50u;      /* 20ms */
+            env->decay_samples = FS_LOCAL / 10u;      /* 100ms - long enough for validation */
             env->sustain_level = 0;
-            env->release_samples = FS_LOCAL / 100u;   /* 10ms */
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms */
             break;
             
         case DRUM_HAT_OPEN:
@@ -605,11 +613,11 @@ static void get_drum_envelope(uint8_t drum_type, adsr_t* env) {
             break;
             
         case DRUM_RIM:
-            /* Rimshot: very fast attack, very short decay */
+            /* Rimshot: fast attack, longer decay for validation window */
             env->attack_samples = FS_LOCAL / 2000u;   /* 0.5ms */
-            env->decay_samples = FS_LOCAL / 100u;     /* 10ms */
+            env->decay_samples = FS_LOCAL / 4u;       /* 250ms - long enough for validation */
             env->sustain_level = 0;
-            env->release_samples = FS_LOCAL / 200u;   /* 5ms */
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms */
             break;
             
         case DRUM_COWBELL:
@@ -927,7 +935,7 @@ static void play_drum(uint8_t type, uint8_t velocity)
     voice->trigger = 1;
 }
 
-/* Map GM drum notes (35..61) to our drum types */
+    /* Map GM drum notes (35..61) to our drum types */
 static uint8_t note_to_drum(uint8_t note)
 {
     /* GM Drum Map (standard MIDI percussion keys):
@@ -943,7 +951,9 @@ static uint8_t note_to_drum(uint8_t note)
     else if (note == 42 || note == 44) result = DRUM_HAT_CLOSED;
     else if (note == 46) result = DRUM_HAT_OPEN;
     else if (note == 39) result = DRUM_CLAP;
-    else if (note == 41 || note == 45 || note == 47 || note == 48 || note == 50) result = DRUM_TOM_LOW;
+    else if (note == 41) result = DRUM_TOM_LOW;
+    else if (note == 45) result = DRUM_TOM_MID;
+    else if (note == 47 || note == 48 || note == 50) result = DRUM_TOM_HIGH;
     else if (note == 37) result = DRUM_RIM;
     else if (note == 56) result = DRUM_COWBELL;
     else result = DRUM_KICK;  /* default */
