@@ -26,8 +26,9 @@ static inline int32_t synth_kick_envelope(uint32_t phase)
     if (phase < attack)
         return (int32_t)((phase * 32767u) / attack);
     if (phase < attack + decay) {
-        int32_t normalized = (int32_t)(((phase - attack) * 32767u) / decay);
-        return 32767 - ((normalized * normalized) >> 15);
+        int32_t remaining = (int32_t)(((attack + decay - phase) * 32767u) / decay);
+        int32_t squared = (remaining * remaining) / 32767;
+        return (squared * remaining) / 32767;
     }
     return 0;
 }

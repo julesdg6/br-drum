@@ -277,18 +277,20 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* Generate sine wave - ensure it oscillates properly */
     int32_t sample = sine(voice->phase);
     
-    /* Add click transient at attack (first 2ms) for punch */
-    if (voice->env_phase < FS_LOCAL / 500u) {
-        sample += noise_next() >> 2;  /* Slightly louder click */
-    }
-    
     /* Low-pass filter for warmth */
     sample = lpf_process(&voice->lpf, sample, 6000);
     
-    /* Apply exponential decay envelope based on env_phase */
+    /* Apply curved decay envelope based on env_phase */
     if (voice->env_phase <= FS_LOCAL / 1000u || (voice->env_phase & 31u) == 0u)
         voice->kick_envelope = synth_kick_envelope(voice->env_phase);
     sample = (sample * voice->kick_envelope) >> 15;
+
+    /* A short, independently decaying click remains audible during the attack. */
+    if (voice->env_phase < FS_LOCAL / 500u) {
+        int32_t click = noise_next() >> 1;
+        sample += (click * (int32_t)(FS_LOCAL / 500u - voice->env_phase)) /
+                  (int32_t)(FS_LOCAL / 500u);
+    }
     
     return sample;
 }
@@ -839,7 +841,9 @@ apply_velocity:
             voice->env_phase++;
             
             /* Check if envelope is done */
-            if (voice->env_phase >= FS_LOCAL / 2u ||
+            if (voice->env_phase >= FS_LOCAL / 2u +
+                    ((voice->type == DRUM_KICK && current_kit_style == KIT_STYLE_808 &&
+                      voice->sample_data == 0) ? FS_LOCAL / 1000u : 0u) ||
                 (!(voice->type == DRUM_KICK && current_kit_style == KIT_STYLE_808 &&
                    voice->sample_data == 0) &&
                  voice->env_phase >= env_settings.attack_samples + env_settings.decay_samples +
