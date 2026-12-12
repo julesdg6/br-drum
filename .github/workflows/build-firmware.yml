@@ -69,9 +69,24 @@ jobs:
       run: |
         git config user.name "GitHub Action"
         git config user.email "action@github.com"
+        git checkout -b build/firmware-update-${{ github.run_number }}
         git add webapp/emulator/brdrum.fwsc webapp/emulator/brdrum.bin
         git diff --staged --quiet || git commit -m "build: update firmware artifacts [skip ci]"
-        git push
+        git push origin build/firmware-update-${{ github.run_number }}
+      continue-on-error: true
+    
+    - name: Create PR for firmware updates
+      if: success()
+      run: |
+        gh pr create \
+          --title "build: update firmware artifacts" \
+          --body "Automated firmware update from build #${{ github.run_number }}" \
+          --base master \
+          --head build/firmware-update-${{ github.run_number }} \
+          --reviewer julesdg6
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      continue-on-error: true
     
     - name: Upload firmware artifacts
       uses: actions/upload-artifact@v4
