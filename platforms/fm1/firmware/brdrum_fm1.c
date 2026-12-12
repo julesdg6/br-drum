@@ -232,32 +232,6 @@ static int32_t square(uint32_t ph)
 uint8_t current_kit_style = KIT_STYLE_808;  /* Non-static so ui_kit_select.c can update it */
 
 /* Improved envelope with proper ADSR */
-typedef struct {
-    uint32_t attack_samples;   /* Attack time in samples */
-    uint32_t decay_samples;    /* Decay time in samples */
-    uint32_t sustain_level;    /* Sustain level (Q15) */
-    uint32_t release_samples;  /* Release time in samples */
-} adsr_t;
-
-/* Calculate ADSR envelope value */
-static int32_t adsr_envelope(uint32_t phase, const adsr_t* env) {
-    if (phase < env->attack_samples) {
-        /* Attack: linear ramp up */
-        return (int32_t)((phase * 32767u) / env->attack_samples);
-    } else if (phase < env->attack_samples + env->decay_samples) {
-        /* Decay: ramp down to sustain level */
-        uint32_t decay_phase = phase - env->attack_samples;
-        int32_t start = 32767;
-        int32_t end = env->sustain_level;
-        return start + ((end - start) * (int32_t)decay_phase) / (int32_t)env->decay_samples;
-    } else if (phase < env->attack_samples + env->decay_samples + env->release_samples) {
-        /* Release: ramp down to zero */
-        uint32_t release_phase = phase - env->attack_samples - env->decay_samples;
-        return (int32_t)((env->sustain_level * (env->release_samples - release_phase)) / env->release_samples);
-    }
-    return 0;
-}
-
 static int32_t bpf_process(int32_t input) {
     /* The previous implementation returned (input - lp + lp) / 2. */
     return input >> 1;
@@ -753,12 +727,8 @@ static void app_audio(int32_t *out, uint32_t n)
         adsr_t env_settings;
         get_drum_envelope(voice->type, &env_settings);
         
-        /* Calculate envelope start and end values for this block */
-        int32_t env_start = adsr_envelope(voice->env_phase, &env_settings);
-        int32_t env_end = adsr_envelope(voice->env_phase + n - 1, &env_settings);
-        
-        /* Precompute envelope step for linear interpolation within block */
-        int32_t env_step = (n > 1) ? ((env_end - env_start) / (int32_t)(n - 1)) : 0;
+        int32_t env_value = 0, env_step = 0;
+        uint32_t env_end = voice->env_phase;
         
         /* Render n frames for this voice */
         for (i = 0; i < n; i++) {
@@ -789,8 +759,10 @@ static void app_audio(int32_t *out, uint32_t n)
                 }
             }
             
-            /* Apply envelope using precomputed values (OPTIMIZED: no per-sample calculation) */
-            int32_t env = env_start + (env_step * (int32_t)i);
+            if (voice->env_phase == env_end)
+                env_end = synth_adsr_ramp(voice->env_phase, &env_settings, &env_value, &env_step);
+            int32_t env = env_value / 256;
+            env_value += env_step;
             
             /* DEBUG: Trace envelope values for Issue #52 */
             if (env == 0) {
