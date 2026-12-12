@@ -959,6 +959,9 @@ static void draw_splash(void)
 {
     /* Blit the full-screen bitmap to the LCD */
     lcd_blit(0, 0, 240, 240, splash_bitmap);
+    
+    /* Draw version text on top of splash screen */
+    draw_text_box(80, 220, 80, &FONT_S, "v0.2.4", C_AMB, 1);
 }
 
 /* Draw UI page based on current state */
