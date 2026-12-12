@@ -145,7 +145,7 @@ static void profile_filter(void) {
 | 2026-12-11 | Phase 1: Block-based envelope processing | 26 | 17 | **35%** |
 | TBD | Phase 2: Simplify synthesis algorithms | TBD | TBD | Target: 50-70% |
 | TBD | Phase 3: Reduce voice count (NV=8→6) | TBD | TBD | 25% fewer maximum voice render iterations; timing pending |
-| TBD | Phase 4: Sample playback verification | TBD | TBD | Target: Eliminate synthesis |
+| TBD | Phase 4: Sample playback verification | TBD | TBD | Three acoustic voices use samples; hardware timing pending |
 | TBD | Phase 5: Precompute constants | TBD | TBD | Target: Remove math from hot path |
 
 The six-voice pool retains headroom for typical kick, snare, hi-hat and tom
@@ -155,6 +155,43 @@ bursts. Patterns with six or fewer active drums do not gain a proportional
 reduction in synthesis calls, because inactive voices were already skipped.
 Hardware timing and listening tests are still needed to evaluate dense patterns
 and audible effects of stealing.
+
+### Phase 4: Acoustic Playback
+
+The embedded 44.1 kHz mono arrays contain 22,050 kick, 13,230 snare and
+4,410 closed-hi-hat frames. They are synthesized placeholders, not recordings.
+When kit 0 (ACOUSTIC) is selected, those three drum types receive the respective
+array in `play_drum()` and `app_audio()` reads it without calling `synth_drum()`.
+Open hi-hat, clap, toms, rim and cowbell have no embedded samples and use
+synthesis even in ACOUSTIC. All other kits synthesize every drum. A kit change
+affects a voice on its next trigger; envelopes can end a sample before its
+array ends. The default kit is 1, not ACOUSTIC.
+
+Host builds print sample-frame and synthesis-call totals every 1,000 callbacks.
+With the Dinghy SDK installed, run the focused test and comparison with:
+
+```sh
+cmake -S . -B /tmp/br-drum-build -DCMAKE_BUILD_TYPE=Release -DDINGHY_ROOT=/path/to/dinghy
+cmake --build /tmp/br-drum-build --target test_fm1_firmware
+ctest --test-dir /tmp/br-drum-build -R '^fm1_firmware_tests$' --output-on-failure
+/tmp/br-drum-build/tests/test_fm1_firmware --benchmark
+```
+
+The benchmark times 400 callbacks of 128 frames with the same three retriggered
+voices, first ACOUSTIC then 808, and prints average callback time and path counts.
+It is a host comparison, not an FM-1 ISR measurement; host scheduling, timer
+overhead, compiler and debug instrumentation affect the result. No host
+comparison or target measurement was available for this change because the
+Dinghy SDK and FM-1 hardware were unavailable. Do not infer the target timing
+or budget compliance from host figures.
+
+On hardware, use the `fm1_ticks()` pattern above to record callback durations
+in memory and report them outside the ISR. Compare the same kick/snare/closed
+hat workload, block size, velocity, transport state and firmware build on both
+kits, after warmup. Record average and maximum duration, underruns, toolchain
+and firmware revision; repeat under representative concurrent load. Do not
+print from the audio ISR. The expected timing advantage remains to be verified
+on the device.
 
 ---
 

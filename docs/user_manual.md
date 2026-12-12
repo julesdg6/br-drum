@@ -48,7 +48,9 @@
 BR-DRUM offers 8 kit styles, each with distinct synthesis characteristics:
 
 ### Acoustic Kits (0-4)
-- **ACOUSTIC**: Sample-based playback (uses embedded WAV data)
+- **ACOUSTIC**: Embedded sample playback for kick, snare and closed hi-hat;
+  other drums use synthesis. The embedded samples are synthesized placeholders,
+  not acoustic recordings.
 - **DEEP HOUSE**: Warm, punchy electronic drums
 - **TIGHT**: Precise, controlled hits with fast decay
 - **BRIGHT**: Crisp, high-frequency emphasis
