@@ -10,8 +10,48 @@
     } \
 } while (0)
 
-int main(void)
+static int benchmark_playback(void)
 {
+    const uint8_t types[] = {DRUM_KICK, DRUM_SNARE, DRUM_HAT_CLOSED};
+    int32_t out[256];
+    struct timespec start, end;
+
+    clk_run = 0;
+    for (unsigned kit = 0; kit < 2; kit++) {
+        uint64_t elapsed_ns = 0;
+        uint32_t sample_before = perf_sample_calls, synth_before = perf_synth_calls;
+        current_kit = kit == 0 ? KIT_ACOUSTIC : 5;
+        current_kit_style = kit == 0 ? KIT_STYLE_GENERIC : KIT_STYLE_808;
+        for (unsigned block = 0; block < 401; block++) {
+            memset(voices, 0, sizeof(voices));
+            memset(out, 0, sizeof(out));
+            for (unsigned d = 0; d < 3; d++)
+                play_drum(types[d], 127);
+            if (block == 1) {
+                sample_before = perf_sample_calls;
+                synth_before = perf_synth_calls;
+            }
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            app_audio(out, 128);
+            clock_gettime(CLOCK_MONOTONIC, &end);
+            if (block != 0)
+                elapsed_ns += (uint64_t)(end.tv_sec - start.tv_sec) * 1000000000ull
+                            + end.tv_nsec - start.tv_nsec;
+        }
+        printf("%s: %.2f us/block, %u sample frames, %u synthesis calls (400 blocks)\n",
+               kit == 0 ? "ACOUSTIC" : "808",
+               (double)elapsed_ns / 400000.0,
+               perf_sample_calls - sample_before, perf_synth_calls - synth_before);
+        CHECK(perf_sample_calls - sample_before == (kit == 0 ? 400u * 3u * 128u : 0));
+        CHECK(perf_synth_calls - synth_before == (kit == 0 ? 0 : 400u * 3u * 128u));
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && strcmp(argv[1], "--benchmark") == 0)
+        return benchmark_playback();
     int32_t out[512];
     static const uint8_t types[] = {
         DRUM_KICK, DRUM_SNARE, DRUM_HAT_CLOSED, DRUM_HAT_OPEN,
@@ -163,13 +203,85 @@ int main(void)
     }
     CHECK(!voices[0].active);
 
+    kit_select_state_t kit_state;
+    current_kit = KIT_SYNTHESIS_START;
+    kit_select_init(&kit_state);
+    CHECK(kit_state.current_kit == current_kit);
+    kit_select_handle_input(&kit_state, 0, -1);
+    CHECK(current_kit == KIT_ACOUSTIC && kit_state.current_kit == KIT_ACOUSTIC);
+
+    const int16_t *samples[] = {SAMPLE_KICK, SAMPLE_SNARE, SAMPLE_HIHAT_CLOSED};
+    const uint32_t lengths[] = {SAMPLE_KICK_LEN, SAMPLE_SNARE_LEN, SAMPLE_HIHAT_CLOSED_LEN};
+    CHECK(sizeof(SAMPLE_KICK) / sizeof(SAMPLE_KICK[0]) == SAMPLE_KICK_LEN);
+    CHECK(sizeof(SAMPLE_SNARE) / sizeof(SAMPLE_SNARE[0]) == SAMPLE_SNARE_LEN);
+    CHECK(sizeof(SAMPLE_HIHAT_CLOSED) / sizeof(SAMPLE_HIHAT_CLOSED[0]) == SAMPLE_HIHAT_CLOSED_LEN);
+    for (unsigned d = 0; d < 3; d++) {
+        int nonzero = 0;
+        for (uint32_t i = 0; i < lengths[d]; i++)
+            nonzero |= samples[d][i] != 0;
+        CHECK(nonzero);
+
+        memset(voices, 0, sizeof(voices));
+        play_drum(types[d], 127);
+        CHECK(voices[0].sample_data == samples[d] && voices[0].sample_len == lengths[d]);
+        uint32_t sample_before = perf_sample_calls, synth_before = perf_synth_calls;
+        memset(out, 0, sizeof(out));
+        app_audio(out, 256);
+        CHECK(voices[0].sample_pos == 256);
+        CHECK(perf_sample_calls - sample_before == 256);
+        CHECK(perf_synth_calls == synth_before);
+        nonzero = 0;
+        for (unsigned i = 0; i < 512; i++)
+            nonzero |= out[i] != 0;
+        CHECK(nonzero);
+    }
+
+    for (unsigned d = 3; d < sizeof(types) / sizeof(types[0]); d++) {
+        memset(voices, 0, sizeof(voices));
+        play_drum(types[d], 127);
+        CHECK(voices[0].sample_data == 0);
+        uint32_t sample_before = perf_sample_calls, synth_before = perf_synth_calls;
+        memset(out, 0, sizeof(out));
+        app_audio(out, 256);
+        CHECK(perf_sample_calls == sample_before);
+        CHECK(perf_synth_calls - synth_before == 256);
+    }
+
     memset(voices, 0, sizeof(voices));
-    current_kit = KIT_ACOUSTIC;
     play_drum(DRUM_KICK, 127);
     CHECK(voices[0].sample_data == SAMPLE_KICK);
+    kit_select_set_kit(&kit_state, 5);
+    CHECK(current_kit == 5 && current_kit_style == KIT_STYLE_808);
+    play_drum(DRUM_KICK, 127);
+    CHECK(voices[0].sample_data == 0);
+    uint32_t sample_before = perf_sample_calls, synth_before = perf_synth_calls;
     memset(out, 0, sizeof(out));
     app_audio(out, 256);
-    CHECK(voices[0].sample_pos > 0);
+    CHECK(perf_sample_calls == sample_before && perf_synth_calls - synth_before == 256);
+    kit_select_set_kit(&kit_state, KIT_ACOUSTIC);
+    play_drum(DRUM_KICK, 127);
+    CHECK(voices[0].sample_data == SAMPLE_KICK && voices[0].sample_pos == 0);
+
+    static const int16_t last_frame[] = {20000};
+    memset(voices, 0, sizeof(voices));
+    voices[0].active = 1;
+    voices[0].type = DRUM_KICK;
+    voices[0].velocity = 127;
+    voices[0].env_phase = 100;
+    voices[0].sample_data = last_frame;
+    voices[0].sample_len = 1;
+    sample_before = perf_sample_calls;
+    synth_before = perf_synth_calls;
+    memset(out, 0, sizeof(out));
+    app_audio(out, 256);
+    CHECK(out[0] != 0 && out[0] == out[1] && out[2] == 0);
+    CHECK(!voices[0].active && voices[0].sample_pos == 1);
+    CHECK(perf_sample_calls - sample_before == 1 && perf_synth_calls == synth_before);
+
+    voices[0].active = 1;
+    memset(out, 0, sizeof(out));
+    app_audio(out, 256);
+    CHECK(!voices[0].active && perf_synth_calls == synth_before);
 
     puts("FM-1 firmware synthesis passed");
     return 0;

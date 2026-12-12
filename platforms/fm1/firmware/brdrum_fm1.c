@@ -88,6 +88,11 @@ static uint32_t debug_env_nonzero_count = 0;   /* Count of env>0 samples */
 static int32_t debug_first_sample_value = 0;   /* First non-zero sample value */
 static uint32_t debug_first_sample_phase = 0;  /* env_phase when first sample occurred */
 
+#ifdef DINGHY_HOST
+static uint32_t perf_sample_calls = 0;
+static uint32_t perf_synth_calls = 0;
+#endif
+
 /* DEBUG: Envelope phase/value logging for detailed analysis */
 uint32_t debug_env_phase_log[50] = {0};
 int32_t debug_env_value_log[50] = {0};
@@ -675,7 +680,6 @@ static void app_audio(int32_t *out, uint32_t n)
     clock_gettime(CLOCK_MONOTONIC, &perf_t0);
     static uint32_t perf_max_us = 0;
     static uint32_t perf_call_count = 0;
-    static uint32_t perf_synth_calls = 0;
     #endif
     
     /* DEBUG: Track audio callback invocation and clock state */
@@ -747,16 +751,17 @@ static void app_audio(int32_t *out, uint32_t n)
             int32_t sample = 0;
             
             /* Check if this voice should play a sample (ACOUSTIC kit) */
-            if (voice->sample_data != 0 && voice->sample_pos < voice->sample_len) {
-                /* Play from embedded sample array */
-                sample = voice->sample_data[voice->sample_pos];
-                voice->sample_pos++;
-                
-                /* Stop when sample ends */
+            if (voice->sample_data != 0) {
                 if (voice->sample_pos >= voice->sample_len) {
                     voice->active = 0;
                     break;
                 }
+                /* Play from embedded sample array */
+                sample = voice->sample_data[voice->sample_pos];
+                voice->sample_pos++;
+                #ifdef DINGHY_HOST
+                perf_sample_calls++;
+                #endif
             } else {
                 /* Synthesis path: use improved synthesis functions (Issue #28) */
                 sample = synth_drum(voice, voice->velocity);
@@ -823,7 +828,8 @@ apply_velocity:
             voice->env_phase++;
             
             /* Check if envelope is done */
-            if (voice->env_phase >= FS_LOCAL / 2u +
+            if ((voice->sample_data != 0 && voice->sample_pos >= voice->sample_len) ||
+                voice->env_phase >= FS_LOCAL / 2u +
                     ((voice->type == DRUM_KICK && current_kit_style == KIT_STYLE_808 &&
                       voice->sample_data == 0) ? FS_LOCAL / 1000u : 0u) ||
                 (!(voice->type == DRUM_KICK && current_kit_style == KIT_STYLE_808 &&
@@ -860,11 +866,18 @@ apply_velocity:
     
     /* Log summary every 1000 calls */
     if (perf_call_count % 1000 == 0) {
+        static uint32_t previous_sample_calls = 0;
+        static uint32_t previous_synth_calls = 0;
+        uint32_t sample_calls = perf_sample_calls - previous_sample_calls;
+        uint32_t synth_calls = perf_synth_calls - previous_synth_calls;
         printf("PERF SUMMARY: %u calls, max %u µs, budget 2900 µs\n", 
                perf_call_count, perf_max_us);
         printf("SYNTH STATS: %u synthesis calls in last 1000 ISRs (%.1f per ISR)\n", 
-               perf_synth_calls, (float)perf_synth_calls / 1000.0);
-        perf_synth_calls = 0;  /* Reset for next interval */
+               synth_calls, (float)synth_calls / 1000.0);
+        printf("SAMPLE STATS: %u sample frames in last 1000 ISRs (%.1f per ISR)\n",
+               sample_calls, (float)sample_calls / 1000.0);
+        previous_synth_calls = perf_synth_calls;
+        previous_sample_calls = perf_sample_calls;
     }
     #endif
 }
@@ -1363,7 +1376,8 @@ static void pattern_load(uint32_t slot)
     
     if (slot_load(slot, &p, sizeof(p)) == 0 && p.magic == PATTERN_MAGIC) {
         /* Restore kit and tempo */
-        current_kit = p.kit;
+        if (p.kit < KIT_SELECT_MAX_KITS)
+            kit_select_set_kit(&kit_select_state, p.kit);
         row_seq_set_bpm(&row_seq, p.bpm);
         
         /* Restore Euclidean patterns */
