@@ -34,6 +34,15 @@ jobs:
         chmod +x tools/get_toolchain.sh
         ./tools/get_toolchain.sh
     
+    - name: Download JieLi AC79 SDK
+      run: |
+        cd ~
+        # Download AC79NN_SDK_V1.2.1 from Gitee (JieLi's official repository)
+        wget -q https://gitee.com/JieLi-Tech-Official/fw-AC79_AIoT_SDK/repository/archive/v1.2.1.tar.gz
+        tar -xzf v1.2.1.tar.gz
+        mv fw-AC79_AIoT_SDK-* fw-AC79_AIoT_SDK
+        rm v1.2.1.tar.gz
+    
     - name: Build firmware
       run: |
         cd platforms/fm1
