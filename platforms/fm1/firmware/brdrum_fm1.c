@@ -28,6 +28,7 @@
  * tests/host.c runs this file on a computer: the screen as a PNG, the sound as a WAV.
  */
 #include <stdint.h>
+#include "synth_control.h"
 
 static void app_idle(void);
 static void clock_rt(uint32_t st);
@@ -161,6 +162,8 @@ typedef struct {
     volatile uint8_t velocity;                 /* 0..127 */
     uint32_t phase;                            /* oscillator phase accumulator (for synthesis) */
     uint32_t env_phase;                        /* envelope counter */
+    uint32_t sweep_increment;                 /* control-rate phase increment */
+    int32_t kick_envelope;                    /* control-rate kick decay */
     int32_t amp;                               /* current amplitude (Q15) */
     uint8_t active;                            /* voice is sounding */
     uint8_t type;                              /* which drum */
@@ -255,17 +258,9 @@ static int32_t adsr_envelope(uint32_t phase, const adsr_t* env) {
     return 0;
 }
 
-/* Band-pass filter for snare and other filtered sounds */
-typedef struct {
-    int32_t state1;  /* Previous input */
-    int32_t state2;  /* Previous output */
-} bpf_t;
-
-static int32_t bpf_process(bpf_t* f, int32_t input, uint16_t center_freq) {
-    /* Simple resonant band-pass using two one-pole filters */
-    int32_t lp = lpf_process((lpf_t*)&f->state2, input, center_freq);
-    int32_t hp = input - lp;
-    return (hp + lp) >> 1;  /* Simplified band-pass */
+static int32_t bpf_process(int32_t input) {
+    /* The previous implementation returned (input - lp + lp) / 2. */
+    return input >> 1;
 }
 
 /* Improved kick synthesis: 808-style sine sweep with resonance */
@@ -273,43 +268,11 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* 808 kick: starts at ~60Hz, sweeps down to ~45Hz over 100ms */
     /* Use voice->env_phase as the counter (per-voice, not shared) */
     
-    uint32_t freq_start = 60u;
-    uint32_t freq_end = 45u;
-    uint32_t sweep_duration = FS_LOCAL / 10u;  /* 100ms sweep */
-    
-    /* Calculate frequency based on env_phase (per-voice counter) */
-    uint32_t freq;
-    if (voice->env_phase < sweep_duration) {
-        /* Sweep from start to end frequency */
-        int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
-        /* Use signed arithmetic for frequency difference to avoid unsigned wraparound */
-        int32_t freq_diff = (int32_t)freq_end - (int32_t)freq_start;  /* -15 for 60->45 Hz sweep */
-        int32_t freq_change = (freq_diff * progress) >> 15;
-        freq = (uint32_t)((int32_t)freq_start + freq_change);
-    } else {
-        freq = freq_end;
+    if ((voice->env_phase & 31u) == 0u) {
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 60u, 45u);
+        voice->sweep_increment = synth_phase_increment(freq);
     }
-    
-    /* Phase accumulator with frequency */
-    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
-    voice->phase += freq_inc;
-    
-    /* DEBUG: Print calculated frequency for first few samples */
-    #ifdef DINGHY_HOST
-    static uint32_t kick_debug_count = 0;
-    if (kick_debug_count < 10) {
-        printf("KICK_DEBUG[%u]: env_phase=%u freq=%u progress_calc=", 
-               kick_debug_count, voice->env_phase, freq);
-        if (voice->env_phase < sweep_duration) {
-            int32_t p = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
-            printf("%d -> ", p);
-        } else {
-            printf("done -> ");
-        }
-        printf("freq_inc=%u phase=%u\n", freq_inc, voice->phase);
-        kick_debug_count++;
-    }
-    #endif
+    voice->phase += voice->sweep_increment;
     
     /* Generate sine wave - ensure it oscillates properly */
     int32_t sample = sine(voice->phase);
@@ -323,24 +286,9 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     sample = lpf_process(&voice->lpf, sample, 6000);
     
     /* Apply exponential decay envelope based on env_phase */
-    int32_t envelope;
-    uint32_t attack_samples = FS_LOCAL / 1000u;   /* 1ms attack */
-    uint32_t decay_samples = FS_LOCAL / 2u;       /* 500ms decay */
-    
-    if (voice->env_phase < attack_samples) {
-        /* Attack: linear ramp up */
-        envelope = (int32_t)((voice->env_phase * 32767u) / attack_samples);
-    } else if (voice->env_phase < attack_samples + decay_samples) {
-        /* Decay: exponential-ish curve down */
-        uint32_t decay_phase = voice->env_phase - attack_samples;
-        /* Use quadratic decay for more natural sound */
-        int32_t normalized = (int32_t)((decay_phase * 32767u) / decay_samples);
-        envelope = 32767 - ((normalized * normalized) >> 15);
-    } else {
-        envelope = 0;  /* Done */
-    }
-    
-    sample = (sample * envelope) >> 15;
+    if (voice->env_phase <= FS_LOCAL / 1000u || (voice->env_phase & 31u) == 0u)
+        voice->kick_envelope = synth_kick_envelope(voice->env_phase);
+    sample = (sample * voice->kick_envelope) >> 15;
     
     return sample;
 }
@@ -348,22 +296,11 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
 /* 909-style kick: tighter, punchier with more attack transient */
 static int32_t synth_kick_909(voice_t* voice, uint8_t velocity) {
     /* 909 kick: starts at ~70Hz, sweeps down to ~50Hz over 80ms (faster than 808) */
-    uint32_t freq_start = 70u;
-    uint32_t freq_end = 50u;
-    uint32_t sweep_duration = FS_LOCAL / 12u;  /* ~80ms sweep (faster) */
-    
-    /* Calculate frequency based on envelope phase */
-    uint32_t freq;
-    if (voice->env_phase < sweep_duration) {
-        int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
-        freq = freq_start + (((freq_end - freq_start) * progress) >> 15);
-    } else {
-        freq = freq_end;
+    if ((voice->env_phase & 31u) == 0u) {
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 12u, 70u, 50u);
+        voice->sweep_increment = synth_phase_increment(freq);
     }
-    
-    /* Phase accumulator */
-    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
-    voice->phase += freq_inc;
+    voice->phase += voice->sweep_increment;
     
     /* Generate sine wave */
     int32_t sample = sine(voice->phase);
@@ -374,7 +311,7 @@ static int32_t synth_kick_909(voice_t* voice, uint8_t velocity) {
     }
     
     /* Band-pass filter for tighter character */
-    sample = bpf_process((bpf_t*)&voice->lpf, sample, 12000);
+    sample = bpf_process(sample);
     
     return sample;
 }
@@ -382,20 +319,11 @@ static int32_t synth_kick_909(voice_t* voice, uint8_t velocity) {
 /* 606-style kick: shorter, simpler, less saturated */
 static int32_t synth_kick_606(voice_t* voice, uint8_t velocity) {
     /* 606 kick: starts at ~60Hz, sweeps to ~50Hz over 120ms (slower decay than 909) */
-    uint32_t freq_start = 60u;
-    uint32_t freq_end = 50u;
-    uint32_t sweep_duration = FS_LOCAL / 8u;  /* ~120ms sweep */
-    
-    uint32_t freq;
-    if (voice->env_phase < sweep_duration) {
-        int32_t progress = (int32_t)(voice->env_phase * 32767u) / sweep_duration;
-        freq = freq_start + (((freq_end - freq_start) * progress) >> 15);
-    } else {
-        freq = freq_end;
+    if ((voice->env_phase & 31u) == 0u) {
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 8u, 60u, 50u);
+        voice->sweep_increment = synth_phase_increment(freq);
     }
-    
-    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
-    voice->phase += freq_inc;
+    voice->phase += voice->sweep_increment;
     
     int32_t sample = sine(voice->phase);
     
@@ -424,7 +352,7 @@ static int32_t synth_snare_909(voice_t* voice, uint8_t velocity) {
     int32_t mixed = ((noise_comp * 3) + (body * 2)) >> 2;
     
     /* Band-pass filter to tighten the sound */
-    mixed = bpf_process((bpf_t*)&voice->lpf, mixed, 15000);
+    mixed = bpf_process(mixed);
     
     return mixed;
 }
@@ -460,7 +388,7 @@ static int32_t synth_snare_606(voice_t* voice, uint8_t velocity) {
     int32_t mixed = ((noise_comp * 7) + (body)) >> 3;
     
     /* Tight bandpass for sharper attack */
-    mixed = bpf_process((bpf_t*)&voice->lpf, mixed, 18000);
+    mixed = bpf_process(mixed);
     
     return mixed;
 }
@@ -491,20 +419,12 @@ static int32_t synth_tom(voice_t* voice, uint8_t velocity, uint8_t tom_type) {
     }
     
     /* Pitch drop during decay: start at base_freq, drop to 70% over 200ms */
-    uint32_t pitch_drop_duration = FS_LOCAL / 5u;  /* 200ms */
-    uint32_t freq;
-    
-    if (voice->env_phase < pitch_drop_duration) {
-        /* Linear pitch drop from base_freq to 70% of base_freq */
-        int32_t progress = (int32_t)(voice->env_phase * 32767u) / pitch_drop_duration;
-        freq = base_freq - (((base_freq * 30u * progress) >> 15u) / 100u);
-    } else {
-        freq = (base_freq * 70u) / 100u;  /* Stay at 70% after drop */
+    if ((voice->env_phase & 31u) == 0u) {
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 5u,
+                                              base_freq, base_freq * 70u / 100u);
+        voice->sweep_increment = synth_phase_increment(freq);
     }
-    
-    /* Phase accumulator */
-    uint32_t freq_inc = (freq * 4294967296u) / FS_LOCAL;
-    voice->phase += freq_inc;
+    voice->phase += voice->sweep_increment;
     
     /* Generate sine wave */
     int32_t sample = sine(voice->phase);
@@ -528,7 +448,7 @@ static int32_t synth_clap(voice_t* voice, uint8_t velocity) {
     int32_t sample = (phase_in_burst < burst_on) ? noise_comp : 0;
     
     /* Band-pass filter for character */
-    sample = bpf_process((bpf_t*)&voice->lpf, sample, 18000);
+    sample = bpf_process(sample);
     
     return sample;
 }
@@ -546,7 +466,7 @@ static int32_t synth_rim(voice_t* voice, uint8_t velocity) {
     int32_t sample = (square_component + noise_component) >> 1;
     
     /* Band-pass filter for tightness */
-    sample = bpf_process((bpf_t*)&voice->lpf, sample, 20000);
+    sample = bpf_process(sample);
     
     return sample;
 }
@@ -758,6 +678,8 @@ static int32_t envelope(uint32_t env_phase, uint8_t type, uint32_t decay_samples
 static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t v, i;
+    if (n == 0)
+        return;
     
     /* Performance measurement: track ISR execution time */
     #ifdef DINGHY_HOST
@@ -816,6 +738,7 @@ static void app_audio(int32_t *out, uint32_t n)
             voice->phase = 0;
             voice->env_phase = 0;
             voice->amp = 32767;
+            voice->lpf.state = 0;
             /* Reset sample playback position for new trigger */
             voice->sample_pos = 0;
             
@@ -835,7 +758,7 @@ static void app_audio(int32_t *out, uint32_t n)
         int32_t env_end = adsr_envelope(voice->env_phase + n - 1, &env_settings);
         
         /* Precompute envelope step for linear interpolation within block */
-        int32_t env_step = (n > 1) ? ((env_end - env_start) / (n - 1)) : 0;
+        int32_t env_step = (n > 1) ? ((env_end - env_start) / (int32_t)(n - 1)) : 0;
         
         /* Render n frames for this voice */
         for (i = 0; i < n; i++) {
@@ -860,14 +783,14 @@ static void app_audio(int32_t *out, uint32_t n)
                 perf_synth_calls++;
                 #endif
                 
-                /* Skip external envelope for kick - it handles its own internally */
-                if (voice->type == DRUM_KICK) {
+                /* The 808 kick handles its own envelope internally. */
+                if (voice->type == DRUM_KICK && current_kit_style == KIT_STYLE_808) {
                     goto apply_velocity;  /* Kick already has envelope applied in synth function */
                 }
             }
             
             /* Apply envelope using precomputed values (OPTIMIZED: no per-sample calculation) */
-            int32_t env = env_start + (env_step * i);
+            int32_t env = env_start + (env_step * (int32_t)i);
             
             /* DEBUG: Trace envelope values for Issue #52 */
             if (env == 0) {
@@ -916,7 +839,11 @@ apply_velocity:
             voice->env_phase++;
             
             /* Check if envelope is done */
-            if (voice->env_phase >= FS_LOCAL / 2u) { /* 500 ms max, then stop */
+            if (voice->env_phase >= FS_LOCAL / 2u ||
+                (!(voice->type == DRUM_KICK && current_kit_style == KIT_STYLE_808 &&
+                   voice->sample_data == 0) &&
+                 voice->env_phase >= env_settings.attack_samples + env_settings.decay_samples +
+                                     env_settings.release_samples)) {
                 voice->active = 0;
                 break;
             }
@@ -965,76 +892,59 @@ static void app_idle(void)
 
 static void play_drum(uint8_t type, uint8_t velocity)
 {
-    uint32_t v;
-    
-    /* Find a free voice of this type, or steal the oldest */
+    uint32_t v, selected = NV;
+
+    /* Retrigger the same drum, otherwise use a free voice or steal the oldest. */
     for (v = 0; v < NV; v++) {
-        if (voices[v].type == type && !voices[v].active) {
-            voices[v].trigger = 1;
-            voices[v].velocity = velocity;
-            
-            /* Set up sample playback for ACOUSTIC kit */
-            if (current_kit == KIT_ACOUSTIC) {
-                switch (type) {
-                    case DRUM_KICK:
-                        voices[v].sample_data = SAMPLE_KICK;
-                        voices[v].sample_len = SAMPLE_KICK_LEN;
-                        break;
-                    case DRUM_SNARE:
-                        voices[v].sample_data = SAMPLE_SNARE;
-                        voices[v].sample_len = SAMPLE_SNARE_LEN;
-                        break;
-                    case DRUM_HAT_CLOSED:
-                        voices[v].sample_data = SAMPLE_HIHAT_CLOSED;
-                        voices[v].sample_len = SAMPLE_HIHAT_CLOSED_LEN;
-                        break;
-                    default:
-                        /* Other drums use synthesis even in ACOUSTIC kit */
-                        voices[v].sample_data = 0;
-                        voices[v].sample_len = 0;
-                        break;
-                }
-                voices[v].sample_pos = 0;
-            } else {
-                /* Synthesis kits: no sample data */
-                voices[v].sample_data = 0;
-                voices[v].sample_len = 0;
-            }
-            
-            return;
+        if ((voices[v].active || voices[v].trigger) && voices[v].type == type) {
+            selected = v;
+            break;
         }
     }
-    
-    /* No free voice: steal voice 0 (simple strategy for now) */
-    voices[0].type = type;
-    voices[0].trigger = 1;
-    voices[0].velocity = velocity;
-    
-    /* Set up sample playback for ACOUSTIC kit */
+    if (selected == NV) {
+        for (v = 0; v < NV; v++) {
+            if (!voices[v].active && !voices[v].trigger) {
+                selected = v;
+                break;
+            }
+        }
+    }
+    if (selected == NV) {
+        selected = 0;
+        for (v = 1; v < NV; v++) {
+            if (voices[v].env_phase > voices[selected].env_phase)
+                selected = v;
+        }
+    }
+
+    voice_t *voice = &voices[selected];
+    voice->type = type;
+    voice->velocity = velocity;
     if (current_kit == KIT_ACOUSTIC) {
         switch (type) {
             case DRUM_KICK:
-                voices[0].sample_data = SAMPLE_KICK;
-                voices[0].sample_len = SAMPLE_KICK_LEN;
+                voice->sample_data = SAMPLE_KICK;
+                voice->sample_len = SAMPLE_KICK_LEN;
                 break;
             case DRUM_SNARE:
-                voices[0].sample_data = SAMPLE_SNARE;
-                voices[0].sample_len = SAMPLE_SNARE_LEN;
+                voice->sample_data = SAMPLE_SNARE;
+                voice->sample_len = SAMPLE_SNARE_LEN;
                 break;
             case DRUM_HAT_CLOSED:
-                voices[0].sample_data = SAMPLE_HIHAT_CLOSED;
-                voices[0].sample_len = SAMPLE_HIHAT_CLOSED_LEN;
+                voice->sample_data = SAMPLE_HIHAT_CLOSED;
+                voice->sample_len = SAMPLE_HIHAT_CLOSED_LEN;
                 break;
             default:
-                voices[0].sample_data = 0;
-                voices[0].sample_len = 0;
+                voice->sample_data = 0;
+                voice->sample_len = 0;
                 break;
         }
-        voices[0].sample_pos = 0;
+        voice->sample_pos = 0;
     } else {
-        voices[0].sample_data = 0;
-        voices[0].sample_len = 0;
+        voice->sample_data = 0;
+        voice->sample_len = 0;
     }
+    voice->trigger = 1;
 }
 
 /* Map GM drum notes (35..61) to our drum types */
