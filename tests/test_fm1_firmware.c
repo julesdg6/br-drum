@@ -60,6 +60,35 @@ int main(void)
     CHECK(voices[0].env_phase == 512);
 
     memset(voices, 0, sizeof(voices));
+    current_kit = 1;
+    current_kit_style = KIT_STYLE_808;
+    clk_run = 0;
+    noise_reg = 0xACE1u;
+    play_drum(DRUM_KICK, 127);
+    int32_t first_sample = 0;
+    uint64_t early_energy = 0, late_energy = 0;
+    for (unsigned block = 0; block < 90; block++) {
+        memset(out, 0, sizeof(out));
+        app_audio(out, 256);
+        for (unsigned i = 0; i < 256; i++) {
+            unsigned frame = block * 256 + i;
+            int32_t sample = out[2 * i];
+            CHECK(sample == out[2 * i + 1]);
+            if (frame == 0)
+                first_sample = sample;
+            if (frame >= 4410 && frame < 6615)
+                early_energy += (int64_t)sample * sample;
+            if (frame >= 13230 && frame < 15435)
+                late_energy += (int64_t)sample * sample;
+        }
+    }
+    CHECK(first_sample > 1000 || first_sample < -1000);
+    CHECK(early_energy > 4 * late_energy);
+    CHECK(!voices[0].active);
+    for (unsigned v = 1; v < NV; v++)
+        CHECK(!voices[v].active && !voices[v].trigger);
+
+    memset(voices, 0, sizeof(voices));
     voices[1].trigger = 123;
     (void)synth_snare_909(&voices[0], 127);
     CHECK(voices[1].trigger == 123);

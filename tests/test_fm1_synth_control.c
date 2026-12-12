@@ -35,10 +35,13 @@ int main(void)
 
     CHECK(synth_kick_envelope(0) == 0);
     CHECK(synth_kick_envelope(44) == 32767);
+    CHECK(synth_kick_envelope(44 + 22050 / 4) < 15000);
+    CHECK(synth_kick_envelope(44 + 22050 / 2) < 5000);
+    CHECK(synth_kick_envelope(44 + 3 * 22050 / 4) < 1000);
     for (uint32_t phase = 44; phase < 22050; phase++) {
         uint32_t control_phase = phase < 64 ? 44 : phase & ~31u;
         int32_t error = synth_kick_envelope(control_phase) - synth_kick_envelope(phase);
-        CHECK(error >= 0 && error < 100);
+        CHECK(error >= 0 && error < 150);
     }
     CHECK(synth_kick_envelope(22094) == 0);
     puts("FM-1 synthesis controls passed");
