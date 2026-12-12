@@ -44,6 +44,31 @@ int main(void)
         CHECK(error >= 0 && error < 150);
     }
     CHECK(synth_kick_envelope(22094) == 0);
+
+    const adsr_t envelopes[] = {
+        {22, 882, 0, 441}, {88, 8820, 0, 2205},
+        {44, 22050, 0, 4410}, {3, 5, 12000, 7},
+        {0, 5, 12000, 7}, {3, 0, 12000, 7}
+    };
+    const uint32_t blocks[] = {1, 16, 64, 256, 2048};
+    for (unsigned e = 0; e < sizeof(envelopes) / sizeof(envelopes[0]); e++) {
+        const adsr_t *env = &envelopes[e];
+        uint32_t total = env->attack_samples + env->decay_samples + env->release_samples + 1;
+        for (unsigned b = 0; b < sizeof(blocks) / sizeof(blocks[0]); b++) {
+            uint32_t phase = 0;
+            while (phase < total) {
+                uint32_t end = phase;
+                int32_t value = 0, step = 0;
+                for (uint32_t i = 0; i < blocks[b] && phase < total; i++, phase++) {
+                    if (phase == end)
+                        end = synth_adsr_ramp(phase, env, &value, &step);
+                    int32_t difference = value / 256 - adsr_envelope(phase, env);
+                    CHECK(difference >= -2 && difference <= 2);
+                    value += step;
+                }
+            }
+        }
+    }
     puts("FM-1 synthesis controls passed");
     return 0;
 }
