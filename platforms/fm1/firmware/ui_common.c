@@ -18,6 +18,7 @@ static const char* PAGE_NAMES[PAGE_COUNT] = {
     "KIT SELECT",
     "DRUM EDITOR",
     "SEQUENCER",
+    "GRIDS",
     "EFFECTS",
     "SETTINGS"
 };
@@ -29,7 +30,8 @@ void ui_init(ui_state_t* state)
     state->last_button_state = 0;
     state->page_enter_time = 0;
     
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < (int)(sizeof(state->encoder_accum) /
+                              sizeof(state->encoder_accum[0])); i++) {
         state->encoder_accum[i] = 0;
     }
 }
@@ -82,6 +84,15 @@ void ui_handle_input(ui_state_t* state, uint32_t btn_edges, uint32_t* rel)
     /* SEQ button — sequencer config */
     if (btn_edges & (1u << BTN_SEQ)) {
         ui_navigate_to(state, PAGE_SEQUENCER);
+    }
+
+    /* ARP button — open the full-screen Grids editor */
+    if (btn_edges & (1u << BTN_ARP)) {
+        if (state->current_page == PAGE_GRIDS) {
+            ui_go_back(state);
+        } else {
+            ui_navigate_to(state, PAGE_GRIDS);
+        }
     }
     
     /* FX button — effects page */

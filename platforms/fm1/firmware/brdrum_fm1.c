@@ -1132,7 +1132,7 @@ static void draw_splash(void)
     lcd_blit(0, 0, 240, 240, splash_bitmap);
     
     /* Draw version text on top of splash screen */
-    draw_text_box(80, 220, 80, &FONT_S, "v0.2.5", C_AMB, 1);
+    draw_text_box(80, 220, 80, &FONT_S, "v0.2.6", C_AMB, 1);
 }
 
 /* Draw UI page based on current state */
@@ -1236,6 +1236,11 @@ static void draw_ui_page(void)
     case PAGE_SEQUENCER:
         sequencer_draw(&sequencer_state);
         break;
+
+    case PAGE_GRIDS:
+        sequencer_draw_grids_fullscreen(&sequencer_state,
+                                        grids_gen.x, grids_gen.y);
+        break;
         
     case PAGE_FX:
         fx_draw(&fx_state);
@@ -1270,17 +1275,6 @@ static void app_main(void)
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
     
-    /* Set up a simple demo pattern: kick only */
-    /* Use EUCLIDEAN mode for row 0 (kick) */
-    row_seq_set_mode(&row_seq, 0, ROW_MODE_EUCLIDEAN);  /* Kick row */
-    row_seq_set_euclidean(&row_seq, 0, 4);               /* 4 pulses per 16 steps = every 4th step */
-    row_seq_set_enabled(&row_seq, 0, 1);                 /* Enable kick row */
-    
-    /* Disable ALL other rows for testing (Issue #123) */
-    for (uint8_t r = 1; r < 10; r++) {
-        row_seq_set_enabled(&row_seq, r, 0);
-    }
-    
     /* Set BPM to 120 for reasonable tempo */
     row_seq_set_bpm(&row_seq, 120);
     
@@ -1291,6 +1285,7 @@ static void app_main(void)
     kit_select_init(&kit_select_state);
     drum_editor_init(&drum_editor_state);
     sequencer_init(&sequencer_state);
+    sequencer_sync_row_sequencer(&sequencer_state, &row_seq);
     fx_init(&fx_state);
     settings_init(&settings_state);
     
@@ -1332,22 +1327,10 @@ static void app_main(void)
             clock_toggle();
         }
         
-        /* Grids editing toggle (Issue #126) - use ARP button when on sequencer page */
-        if (btn_edges & (1u << BTN_ARP)) {
-            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
-                sequencer_toggle_grids_editing(&sequencer_state);
-                
-                /* Update display with current Grids values */
-                sequencer_update_grids_display(&sequencer_state, grids_gen.x, grids_gen.y);
-            }
-        }
-        
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            /* Grids editing takes precedence when active (Issue #126) */
-            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 1) {
-                /* Editing Grids X position */
+            if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
                 int8_t x = grids_gen.x;
                 x += (e > 0) ? 2 : -2;
                 if (x < 0) x = 0;
@@ -1380,9 +1363,7 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            /* Grids editing takes precedence when active (Issue #126) */
-            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 2) {
-                /* Editing Grids Y position */
+            if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
                 int8_t y = grids_gen.y;
                 y += (e > 0) ? 2 : -2;
                 if (y < 0) y = 0;
@@ -1426,6 +1407,8 @@ static void app_main(void)
                 settings_handle_input(&settings_state, 0, 0, 0, e);
             }
         }
+
+        sequencer_sync_row_sequencer(&sequencer_state, &row_seq);
         
         /* MIDI in: notes from USB or TRS jack */
         midi_poll(0);

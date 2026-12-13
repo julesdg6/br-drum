@@ -75,6 +75,9 @@ void sequencer_init(sequencer_state_t* state)
     state->current_row = 0;
     state->current_mode = ROW_MODE_GRIDS;
     state->editing_param = 0;
+    state->grids_editing = 0;
+    state->grids_x_display = 0;
+    state->grids_y_display = 0;
     
     /* Initialize all rows to GRIDS mode with default parameters */
     for (int i = 0; i < SEQUENCER_NUM_ROWS; i++) {
@@ -84,6 +87,29 @@ void sequencer_init(sequencer_state_t* state)
         /* Grids mode uses shared grids generator, no per-row XY */
         state->row_states[i].turing.seed_length = 8;
         state->row_states[i].turing.mutation_rate = 32;
+    }
+}
+
+void sequencer_sync_row_sequencer(const sequencer_state_t* state,
+                                  row_sequencer_t* seq)
+{
+    for (int row = 0; row < SEQUENCER_NUM_ROWS; row++) {
+        const row_state_t* ui_row = &state->row_states[row];
+
+        if (seq->rows[row].mode != ui_row->mode) {
+            row_seq_set_mode(seq, (uint8_t)row, ui_row->mode);
+        }
+        if (seq->rows[row].euclidean.pulses != ui_row->euclidean.pulses) {
+            row_seq_set_euclidean(seq, (uint8_t)row, ui_row->euclidean.pulses);
+        }
+        if (seq->rows[row].random.probability != ui_row->random.probability) {
+            row_seq_set_random_prob(seq, (uint8_t)row, ui_row->random.probability);
+        }
+        if (seq->rows[row].turing.seed_length != ui_row->turing.seed_length ||
+            seq->rows[row].turing.mutation_rate != ui_row->turing.mutation_rate) {
+            row_seq_set_turing(seq, (uint8_t)row, ui_row->turing.seed_length,
+                               ui_row->turing.mutation_rate);
+        }
     }
 }
 
@@ -157,6 +183,55 @@ void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
 }
 
 static void draw_grids_indicator(const sequencer_state_t* state);
+
+void sequencer_draw_grids_fullscreen(const sequencer_state_t* state,
+                                     uint8_t x, uint8_t y)
+{
+    char buf[48];
+    int len;
+    int pad_x = 8;
+    int pad_y = 30;
+    int pad_size = 204;
+
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    draw_text_box(8, 4, 224, &FONT_L, "GRIDS", C_WHITE, 1);
+
+    lcd_fill(pad_x - 2, pad_y - 2, pad_size + 4, pad_size + 4, C_DIM);
+    lcd_fill(pad_x, pad_y, pad_size, pad_size, C_BLACK);
+
+    for (int i = 1; i < 4; i++) {
+        int line = pad_x + (i * pad_size) / 4;
+        lcd_fill(line, pad_y, 1, pad_size, C_DIM);
+        line = pad_y + (i * pad_size) / 4;
+        lcd_fill(pad_x, line, pad_size, 1, C_DIM);
+    }
+
+    int marker_x = pad_x + ((int)x * (pad_size - 1)) / 127;
+    int marker_y = pad_y + (((int)127 - y) * (pad_size - 1)) / 127;
+    lcd_fill(marker_x - 4, marker_y - 4, 9, 9, C_HI);
+    lcd_fill(marker_x - 1, marker_y - 1, 3, 3, C_BLACK);
+
+    len = 0;
+    buf[len++] = 'X'; buf[len++] = ':'; buf[len++] = ' ';
+    if (x >= 100) buf[len++] = '0' + (x / 100);
+    if (x >= 10) buf[len++] = '0' + ((x / 10) % 10);
+    buf[len++] = '0' + (x % 10);
+    buf[len++] = ' '; buf[len++] = 'Y'; buf[len++] = ':'; buf[len++] = ' ';
+    if (y >= 100) buf[len++] = '0' + (y / 100);
+    if (y >= 10) buf[len++] = '0' + ((y / 10) % 10);
+    buf[len++] = '0' + (y % 10);
+    buf[len] = '\0';
+    draw_text_box(8, 218, 112, &FONT_S, buf, C_AMB, 0);
+
+    len = 0;
+    buf[len++] = 'G'; buf[len++] = 'R'; buf[len++] = 'I'; buf[len++] = 'D';
+    buf[len++] = 'S'; buf[len++] = ':'; buf[len++] = ' ';
+    for (int row = 0; row < SEQUENCER_NUM_ROWS && len < 42; row++) {
+        buf[len++] = state->row_states[row].mode == ROW_MODE_GRIDS ? '1' : '-';
+    }
+    buf[len] = '\0';
+    draw_text_box(120, 218, 112, &FONT_S, buf, C_GRAY, 2);
+}
 
 void sequencer_draw(const sequencer_state_t* state)
 {
