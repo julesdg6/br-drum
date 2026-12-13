@@ -1154,6 +1154,11 @@ static void app_main(void)
     row_seq_set_euclidean(&row_seq, 1, 4);               /* Same rhythm */
     row_seq_set_enabled(&row_seq, 1, 1);                 /* Enable snare row */
     
+    /* Disable rows 2-9 to prevent excessive triggering from GRIDS mode defaults (Issue #119) */
+    for (uint8_t r = 2; r < 10; r++) {
+        row_seq_set_enabled(&row_seq, r, 0);
+    }
+    
     /* Set BPM to 120 for reasonable tempo */
     row_seq_set_bpm(&row_seq, 120);
     

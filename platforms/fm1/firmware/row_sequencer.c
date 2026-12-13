@@ -144,9 +144,9 @@ void row_seq_generate_euclidean(euclidean_config_t* config)
     
     memset(config->pattern, 0, steps);
     
-    /* Place pulses with even distribution */
+    /* Place pulses with even distribution using modulo */
     for (i = 0; i < pulses; i++) {
-        j = (accumulator / steps) % steps;
+        j = accumulator % steps;
         config->pattern[j] = 1;
         accumulator += threshold;
         if (remainder > 0 && i < remainder) {
