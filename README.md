@@ -263,6 +263,8 @@ cd platforms/fm1
 python3 tests/validate_drum_synthesis.py
 ```
 
+Every merged pull request automatically increments the firmware version, rebuilds the FM-1 firmware, updates the emulator and installer pages, and deploys the latest files to GitHub Pages. Pull requests must also update this README.
+
 ---
 
 ## Contributing
