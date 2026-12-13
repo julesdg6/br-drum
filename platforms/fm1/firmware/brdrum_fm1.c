@@ -576,11 +576,11 @@ static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
 static void get_drum_envelope(uint8_t drum_type, adsr_t* env) {
     switch (drum_type) {
         case DRUM_KICK:
-            /* 808 kick: fast attack, long decay */
+            /* 808 kick: fast attack, medium decay for rhythmic definition */
             env->attack_samples = FS_LOCAL / 1000u;   /* 1ms */
-            env->decay_samples = FS_LOCAL / 2u;       /* 500ms */
+            env->decay_samples = FS_LOCAL / 4u;       /* 250ms - reduced from 500ms */
             env->sustain_level = 0;
-            env->release_samples = FS_LOCAL / 10u;    /* 100ms */
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms - reduced from 100ms */
             break;
             
         case DRUM_SNARE:
@@ -600,11 +600,11 @@ static void get_drum_envelope(uint8_t drum_type, adsr_t* env) {
             break;
             
         case DRUM_HAT_OPEN:
-            /* Open hat: fast attack, long decay */
+            /* Open hat: fast attack, medium decay */
             env->attack_samples = FS_LOCAL / 2000u;   /* 0.5ms */
-            env->decay_samples = FS_LOCAL / 2u;       /* 500ms */
+            env->decay_samples = FS_LOCAL / 3u;       /* ~330ms - reduced from 500ms */
             env->sustain_level = 0;
-            env->release_samples = FS_LOCAL / 10u;    /* 100ms */
+            env->release_samples = FS_LOCAL / 20u;    /* 50ms - reduced from 100ms */
             break;
             
         case DRUM_CLAP:
