@@ -204,9 +204,12 @@ void row_seq_tick(row_sequencer_t* seq, uint32_t num_samples)
     /* Advance step counter */
     seq->step_counter += num_samples;
     
+    /* Only evaluate rows when step actually advances (Issue #123) */
+    int step_advanced = 0;
     if (seq->step_counter >= seq->samples_per_step) {
         seq->step_counter -= seq->samples_per_step;
         seq->current_step = (seq->current_step + 1) % ROW_SEQ_MAX_STEPS;
+        step_advanced = 1;
         
         /* Update Grids if needed */
         if (seq->grids) {
@@ -214,7 +217,16 @@ void row_seq_tick(row_sequencer_t* seq, uint32_t num_samples)
         }
     }
     
-    /* Evaluate each row based on its mode */
+    /* If step didn't advance, clear triggers and return */
+    if (!step_advanced) {
+        for (i = 0; i < 10; i++) {
+            seq->rows[i].triggered = 0;
+            seq->rows[i].accent = 0;
+        }
+        return;
+    }
+    
+    /* Evaluate each row based on its mode (only on step transitions) */
     for (i = 0; i < 10; i++) {
         row_state_t* row = &seq->rows[i];
         

@@ -269,6 +269,17 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* 808 kick: starts at ~65Hz, sweeps down to ~55Hz over 100ms */
     /* Match real 808 spectral characteristics: deep, bassy, minimal highs */
     
+    /* DEBUG: Log full voice state on first few calls */
+    static uint32_t debug_kick_call_count = 0;
+    if (debug_kick_call_count < 20) {
+        #ifdef DINGHY_HOST
+        printf("KICK_808 #%u: env_phase=%u, phase=%u, sweep_inc=%u, kick_env=%d, vel=%u\n",
+               debug_kick_call_count, voice->env_phase, voice->phase, 
+               voice->sweep_increment, voice->kick_envelope, velocity);
+        #endif
+        debug_kick_call_count++;
+    }
+    
     if ((voice->env_phase & 31u) == 0u) {
         uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 65u, 55u);
         voice->sweep_increment = synth_phase_increment(freq);
@@ -283,17 +294,7 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
         voice->kick_envelope = synth_kick_envelope(voice->env_phase);
     sample = (sample * voice->kick_envelope) >> 15;
 
-    /* Add filtered click for attack punch - low-passed to keep it bassy */
-    /* Real 808s have minimal high-frequency content (<5% above 2kHz) */
-    if (voice->env_phase < FS_LOCAL / 500u) {
-        int32_t noise = noise_next();
-        /* Low-pass filter at ~400Hz to remove harsh highs */
-        noise = lpf_process(&voice->lpf, noise, 300);
-        /* Scale down and add with envelope decay */
-        int32_t click = (noise * (int32_t)(FS_LOCAL / 500u - voice->env_phase)) /
-                        (int32_t)(FS_LOCAL / 500u) >> 2;
-        sample += click;
-    }
+    /* No click or noise - authentic 808 is a pure sine sweep */
     
     return sample;
 }
@@ -503,13 +504,13 @@ static int32_t synth_cowbell(voice_t* voice, uint8_t velocity) {
 static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
     int32_t sample = 0;
     
-    /* DEBUG: Trace which drum type is being synthesized (first call only) */
+    /* DEBUG: Trace which drum type is being synthesized (first few calls) */
     static uint32_t debug_synth_traced = 0;
-    if (!debug_synth_traced) {
+    if (debug_synth_traced < 5) {
         #ifdef DINGHY_HOST
-        printf("SYNTH: type=%u kit_style=%u\n", voice->type, current_kit_style);
+        printf("SYNTH #%u: type=%u kit_style=%u\n", debug_synth_traced, voice->type, current_kit_style);
         #endif
-        debug_synth_traced = 1;
+        debug_synth_traced++;
     }
     
     switch (voice->type) {
@@ -708,11 +709,27 @@ static void app_audio(int32_t *out, uint32_t n)
     if (clk_run) {
         row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
         
+        /* DEBUG: Log sequencer state */
+        static uint32_t debug_seq_state_count = 0;
+        if (debug_seq_state_count < 20) {
+            #ifdef DINGHY_HOST
+            printf("SEQ_STATE #%u: step=%u, counter=%u/%u\n",
+                   debug_seq_state_count, row_seq.current_step, 
+                   row_seq.step_counter, row_seq.samples_per_step);
+            for (uint8_t k = 0; k < 3; k++) {  /* Only check first 3 rows */
+                if (row_seq.rows[k].triggered) {
+                    printf("  row[%u]: triggered=1, enabled=%u\n", k, row_seq.rows[k].enabled);
+                }
+            }
+            #endif
+            debug_seq_state_count++;
+        }
+        
         /* Trigger drums based on row sequencer output */
         for (uint8_t k = 0; k < 10u; k++) {
             if (row_seq_get_trigger(&row_seq, k)) {
                 debug_trigger_count_ext++;
-                uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
+                uint8_t velocity = 100;  /* Force consistent with panel keys */
                 
                 /* Map row index to drum type */
                 switch (k) {
@@ -733,6 +750,29 @@ static void app_audio(int32_t *out, uint32_t n)
     /* Note: MIDI/panel triggers work regardless of transport state (Issue #54 fix) */
     /* Voices are triggered by play_drum() which sets voice->trigger flag */
     /* The voice rendering loop below processes all triggered voices */
+    
+    /* DEBUG: Log all active voices */
+    #ifdef DINGHY_HOST
+    static uint32_t debug_active_voices_count = 0;
+    if (debug_active_voices_count < 10) {
+        int active_count = 0;
+        for (uint8_t vv = 0; vv < NV; vv++) {
+            if (voices[vv].active || voices[vv].trigger) {
+                active_count++;
+            }
+        }
+        if (active_count > 0) {
+            printf("ACTIVE_VOICES #%u: count=%d\n", debug_active_voices_count, active_count);
+            for (uint8_t vv = 0; vv < NV; vv++) {
+                if (voices[vv].active || voices[vv].trigger) {
+                    printf("  voice[%u]: type=%u, active=%u, trigger=%u, vel=%u\n",
+                           vv, voices[vv].type, voices[vv].active, voices[vv].trigger, voices[vv].velocity);
+                }
+            }
+            debug_active_voices_count++;
+        }
+    }
+    #endif
     
     for (v = 0; v < NV; v++) {
         voice_t *voice = &voices[v];
@@ -763,6 +803,15 @@ static void app_audio(int32_t *out, uint32_t n)
         
         int32_t env_value = 0, env_step = 0;
         uint32_t env_end = voice->env_phase;
+        
+        /* DEBUG: Log env_phase at start of each block */
+        static uint32_t debug_env_block_count = 0;
+        if (debug_env_block_count < 10 && voice->type == DRUM_KICK) {
+            #ifdef DINGHY_HOST
+            printf("BEFORE_LOOP #%u: env_phase=%u, active=%u, n=%u\n",
+                   debug_env_block_count, voice->env_phase, voice->active, n);
+            #endif
+        }
         
         /* Render n frames for this voice */
         for (i = 0; i < n; i++) {
@@ -843,21 +892,18 @@ apply_velocity:
             out[2u * i] = mixed_l;                 /* L */
             out[2u * i + 1u] = mixed_r;            /* R */
             
-            /* DC blocker: remove any DC offset from output (Issue #121) */
-            /* y[n] = x[n] - x[n-1] + 0.995 * y[n-1] */
-            static int32_t dc_x1_l = 0, dc_y1_l = 0;
-            static int32_t dc_x1_r = 0, dc_y1_r = 0;
-            int32_t dc_out_l = mixed_l - dc_x1_l + (dc_y1_l * 995 / 1000);
-            int32_t dc_out_r = mixed_r - dc_x1_r + (dc_y1_r * 995 / 1000);
-            dc_x1_l = mixed_l;
-            dc_y1_l = dc_out_l;
-            dc_x1_r = mixed_r;
-            dc_y1_r = dc_out_r;
-            
-            out[2u * i] = dc_out_l;
-            out[2u * i + 1u] = dc_out_r;
+            /* DC blocker removed - was causing state-dependent filtering issues */
             
             voice->env_phase++;
+            
+            /* DEBUG: Log env_phase increment */
+            static uint32_t debug_env_inc_count = 0;
+            if (debug_env_inc_count < 20 && voice->type == DRUM_KICK) {
+                #ifdef DINGHY_HOST
+                printf("ENV_INC #%u: env_phase now=%u\n", debug_env_inc_count, voice->env_phase);
+                #endif
+                debug_env_inc_count++;
+            }
             
             /* Check if envelope is done */
             if ((voice->sample_data != 0 && voice->sample_pos >= voice->sample_len) ||
@@ -872,6 +918,58 @@ apply_velocity:
                 break;
             }
         }
+    }
+    
+    /* DEBUG: Dump buffer after first non-zero audio detected */
+    static uint32_t debug_post_nonzero_count = 0;
+    static int nonzero_detected = 0;
+    
+    /* Check if this block has non-zero audio */
+    int has_audio = 0;
+    for (uint32_t j = 0; j < n && j < 50; j++) {
+        if (out[2u * j] != 0 || out[2u * j + 1u] != 0) {
+            has_audio = 1;
+            break;
+        }
+    }
+    
+    if (has_audio && !nonzero_detected) {
+        nonzero_detected = 1;
+    }
+    
+    if (nonzero_detected && debug_post_nonzero_count < 3) {
+        #ifdef DINGHY_HOST
+        printf("AUDIO_BUFFER #%u: ", debug_post_nonzero_count);
+        for (uint32_t j = 0; j < 50 && j < n; j++) {
+            printf("%d ", out[2u * j]);
+        }
+        printf("\n");
+        #endif
+        debug_post_nonzero_count++;
+    }
+    
+    /* DEBUG: Find first non-zero audio block */
+    static uint32_t debug_block_count = 0;
+    static int found_nonzero = 0;
+    if (!found_nonzero) {
+        int has_nonzero = 0;
+        for (uint32_t j = 0; j < n && j < 100; j++) {
+            if (out[2u * j] != 0 || out[2u * j + 1u] != 0) {
+                has_nonzero = 1;
+                break;
+            }
+        }
+        if (has_nonzero) {
+            #ifdef DINGHY_HOST
+            printf("FIRST_NONZERO at block %u: ", debug_block_count);
+            for (uint32_t j = 0; j < 10 && j < n; j++) {
+                printf("%d ", out[2u * j]);
+            }
+            printf("\n");
+            #endif
+            found_nonzero = 1;
+        }
+        debug_block_count++;
     }
     
     /* DC blocker on final mixed output (Issue #121) */
@@ -945,6 +1043,13 @@ static void app_idle(void)
 
 static void play_drum(uint8_t type, uint8_t velocity)
 {
+    /* DEBUG: Count play_drum calls */
+    static uint32_t debug_play_drum_count = 0;
+    #ifdef DINGHY_HOST
+    printf("PLAY_DRUM #%u: type=%u, vel=%u\n", debug_play_drum_count, type, velocity);
+    #endif
+    debug_play_drum_count++;
+    
     uint32_t v, selected = NV;
 
     /* Retrigger the same drum, otherwise use a free voice or steal the oldest. */
@@ -1180,18 +1285,14 @@ static void app_main(void)
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
     
-    /* Set up a simple demo pattern: kick on 1 and 3, snare on 2 and 4 */
-    /* Use EUCLIDEAN mode for rows 0 (kick) and 1 (snare) */
+    /* Set up a simple demo pattern: kick only */
+    /* Use EUCLIDEAN mode for row 0 (kick) */
     row_seq_set_mode(&row_seq, 0, ROW_MODE_EUCLIDEAN);  /* Kick row */
     row_seq_set_euclidean(&row_seq, 0, 4);               /* 4 pulses per 16 steps = every 4th step */
     row_seq_set_enabled(&row_seq, 0, 1);                 /* Enable kick row */
     
-    row_seq_set_mode(&row_seq, 1, ROW_MODE_EUCLIDEAN);  /* Snare row */
-    row_seq_set_euclidean(&row_seq, 1, 4);               /* Same rhythm */
-    row_seq_set_enabled(&row_seq, 1, 1);                 /* Enable snare row */
-    
-    /* Disable rows 2-9 to prevent excessive triggering from GRIDS mode defaults (Issue #119) */
-    for (uint8_t r = 2; r < 10; r++) {
+    /* Disable ALL other rows for testing (Issue #123) */
+    for (uint8_t r = 1; r < 10; r++) {
         row_seq_set_enabled(&row_seq, r, 0);
     }
     
@@ -1246,11 +1347,29 @@ static void app_main(void)
             clock_toggle();
         }
         
+        /* Grids editing toggle (Issue #126) - use ARP button when on sequencer page */
+        if (btn_edges & (1u << BTN_ARP)) {
+            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
+                sequencer_toggle_grids_editing(&sequencer_state);
+                
+                /* Update display with current Grids values */
+                sequencer_update_grids_display(&sequencer_state, grids_gen.x, grids_gen.y);
+            }
+        }
+        
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            /* If on kit select page, use knob for scrolling */
-            if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
+            /* Grids editing takes precedence when active (Issue #126) */
+            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 1) {
+                /* Editing Grids X position */
+                int8_t x = grids_gen.x;
+                x += (e > 0) ? 2 : -2;
+                if (x < 0) x = 0;
+                if (x > 127) x = 127;
+                grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+                sequencer_update_grids_display(&sequencer_state, (uint8_t)x, grids_gen.y);
+            } else if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
                 kit_select_handle_input(&kit_select_state, 0, e);
             } else if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 /* Drum editor: knob 1 selects drum */
@@ -1276,8 +1395,16 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            /* If on drum editor, sequencer, FX, or settings page, use knob for parameter/mode selection */
-            if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+            /* Grids editing takes precedence when active (Issue #126) */
+            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 2) {
+                /* Editing Grids Y position */
+                int8_t y = grids_gen.y;
+                y += (e > 0) ? 2 : -2;
+                if (y < 0) y = 0;
+                if (y > 127) y = 127;
+                grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
+                sequencer_update_grids_display(&sequencer_state, grids_gen.x, (uint8_t)y);
+            } else if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, e, 0);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
                 /* Sequencer: knob 2 cycles through modes */
