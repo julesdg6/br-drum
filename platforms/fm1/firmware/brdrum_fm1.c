@@ -269,6 +269,17 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* 808 kick: starts at ~65Hz, sweeps down to ~55Hz over 100ms */
     /* Match real 808 spectral characteristics: deep, bassy, minimal highs */
     
+    /* DEBUG: Log full voice state on first few calls */
+    static uint32_t debug_kick_call_count = 0;
+    if (debug_kick_call_count < 20) {
+        #ifdef DINGHY_HOST
+        printf("KICK_808 #%u: env_phase=%u, phase=%u, sweep_inc=%u, kick_env=%d, vel=%u\n",
+               debug_kick_call_count, voice->env_phase, voice->phase, 
+               voice->sweep_increment, voice->kick_envelope, velocity);
+        #endif
+        debug_kick_call_count++;
+    }
+    
     if ((voice->env_phase & 31u) == 0u) {
         uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 10u, 65u, 55u);
         voice->sweep_increment = synth_phase_increment(freq);
@@ -277,9 +288,6 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     
     /* Generate sine wave - pure tone for deep bass character */
     int32_t sample = sine(voice->phase);
-    
-    /* Boost amplitude significantly - pure sine needs more gain to be audible */
-    sample <<= 2;  /* 4x boost */
     
     /* Apply curved decay envelope based on env_phase */
     if (voice->env_phase <= FS_LOCAL / 1000u || (voice->env_phase & 31u) == 0u)
