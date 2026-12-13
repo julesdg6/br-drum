@@ -795,14 +795,7 @@ static void app_audio(int32_t *out, uint32_t n)
         int32_t env_value = 0, env_step = 0;
         uint32_t env_end = voice->env_phase;
         
-        /* DEBUG: Log env_phase at start of each block */
-        static uint32_t debug_env_block_count = 0;
-        if (debug_env_block_count < 10 && voice->type == DRUM_KICK) {
-            #ifdef DINGHY_HOST
-            printf("BEFORE_LOOP #%u: env_phase=%u, active=%u, n=%u\n",
-                   debug_env_block_count, voice->env_phase, voice->active, n);
-            #endif
-        }
+
         
         /* Render n frames for this voice */
         for (i = 0; i < n; i++) {
