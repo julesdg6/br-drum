@@ -38,6 +38,7 @@ add_library(dsp STATIC
     core/dsp/oscillator.c
     core/dsp/envelope.c
     core/dsp/filter.c
+    core/dsp/drum_synth.c
 )
 
 # Include directories for DSP headers
@@ -49,5 +50,6 @@ install(FILES
     core/dsp/oscillator.h
     core/dsp/envelope.h
     core/dsp/filter.h
+    core/dsp/drum_synth.h
     DESTINATION include/dsp
 )

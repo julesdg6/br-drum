@@ -35,6 +35,7 @@ static int16_t calc_envelope_increment(int16_t level_start, int16_t level_end,
                                        float time_ms, uint32_t sample_rate);
 static void init_kick_voice(br_drum_voice_t* voice, int midi_note, 
                             float velocity, uint32_t sample_rate);
+static const br_drum_synth_sound_t *enhanced_sound_for_note(int note);
 
 // Envelope stages
 #define ENV_STAGE_OFF 0
@@ -259,7 +260,7 @@ static int16_t process_voice_sample(br_drum_voice_t* voice, uint32_t sample_rate
     if (!voice->active) {
         return 0;
     }
-    
+
     // Generate oscillator sample (sine wave for 808 kick)
     oscillator_t osc;
     oscillator_init(&osc, OSC_SINE);
@@ -291,6 +292,26 @@ static int16_t process_voice_sample(br_drum_voice_t* voice, uint32_t sample_rate
     return (int16_t)output;
 }
 
+static const br_drum_synth_sound_t *enhanced_sound_for_note(int note) {
+    const br_drum_synth_kit_t *kit = br_drum_synth_default_kit();
+
+    if (note == 38 || note == 40)
+        return &kit->sounds[1]; /* snare */
+    if (note == 39)
+        return &kit->sounds[2]; /* clap */
+    if (note == 42)
+        return &kit->sounds[3]; /* closed hat */
+    if (note == 46)
+        return &kit->sounds[4]; /* open hat */
+    if (note >= 41 && note <= 45)
+        return &kit->sounds[5]; /* low tom */
+    if (note >= 47 && note <= 48)
+        return &kit->sounds[6]; /* high tom */
+    if (note == 49 || note == 51)
+        return &kit->sounds[8]; /* cymbal/cowbell */
+    return &kit->sounds[0];     /* kick */
+}
+
 /**
  * Create drum engine
  */
@@ -307,6 +328,7 @@ br_drum_engine_t* br_drum_engine_create(void) {
     engine->current_sample = 0;
     engine->master_volume = 32767;  // Full volume (Q15)
     engine->profile = BR_DRUM_PROFILE_NATIVE;
+    engine->synthesis_mode = BR_DRUM_SYNTH_LEGACY;
     
     // Initialize voice pool
     memset(engine->voice_pool, 0, sizeof(engine->voice_pool));
@@ -338,8 +360,15 @@ void br_drum_engine_process(br_drum_engine_t* engine, float** outputs, int num_s
         // Mix all active voices
         for (int v = 0; v < BR_DRUM_NUM_VOICES; v++) {
             if (engine->voice_pool[v].active) {
-                int16_t voice_sample = process_voice_sample(&engine->voice_pool[v], 
-                                                           engine->sample_rate);
+                int16_t voice_sample;
+                if (engine->synthesis_mode == BR_DRUM_SYNTH_ENHANCED) {
+                    br_drum_voice_t *voice = &engine->voice_pool[v];
+                    voice_sample = br_drum_synth_voice_next(&voice->enhanced_voice);
+                    voice->active = br_drum_synth_voice_is_active(&voice->enhanced_voice);
+                } else {
+                    voice_sample = process_voice_sample(&engine->voice_pool[v],
+                                                        engine->sample_rate);
+                }
                 
                 // Apply master volume (Q15 multiplication)
                 int32_t scaled = ((int32_t)voice_sample * engine->master_volume) >> 15;
@@ -379,8 +408,16 @@ void br_drum_trigger_note(br_drum_engine_t* engine, int note, float velocity) {
     
     br_drum_voice_t* voice = &engine->voice_pool[voice_index];
     
-    // Initialize voice based on note mapping
-    if (is_linndrum_note(note)) {
+    if (engine->synthesis_mode == BR_DRUM_SYNTH_ENHANCED) {
+        voice->active = 1;
+        voice->midi_note = note;
+        voice->velocity = velocity;
+        br_drum_synth_voice_trigger(&voice->enhanced_voice,
+                                    enhanced_sound_for_note(note),
+                                    (uint8_t)note,
+                                    (uint8_t)(velocity * 127.0f),
+                                    engine->sample_rate);
+    } else if (is_linndrum_note(note)) {
         // Use LinnDrum models for supported notes
         init_linndrum_voice(voice, note, velocity, engine->sample_rate);
     } else {
@@ -416,8 +453,15 @@ void br_drum_engine_set_profile(br_drum_engine_t* engine, br_drum_profile_t prof
     if (engine == NULL) {
         return;
     }
-    
+
     engine->profile = profile;
+}
+
+void br_drum_engine_set_synthesis_mode(br_drum_engine_t* engine,
+                                        br_drum_synthesis_mode_t mode) {
+    if (engine == NULL)
+        return;
+    engine->synthesis_mode = mode;
 }
 
 /**

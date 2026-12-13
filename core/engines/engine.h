@@ -9,6 +9,7 @@
 #define BR_DRUM_ENGINE_H
 
 #include <stdint.h>
+#include "../dsp/drum_synth.h"
 
 // Engine configuration constants
 #define BR_DRUM_NUM_VOICES 16
@@ -31,7 +32,13 @@ typedef struct {
     int16_t envelope_increment;     ///< Envelope increment per sample (Q15)
     int envelope_stage;             ///< 0=attack, 1=decay, 2=sustain, 3=release, 4=off
     uint32_t envelope_counter;      ///< Counter for envelope timing
+    br_drum_synth_voice_t enhanced_voice; ///< Optional multi-layer voice
 } br_drum_voice_t;
+
+typedef enum {
+    BR_DRUM_SYNTH_LEGACY = 0,
+    BR_DRUM_SYNTH_ENHANCED = 1
+} br_drum_synthesis_mode_t;
 
 /**
  * Engine state
@@ -46,6 +53,7 @@ typedef struct {
     uint32_t current_sample;                        ///< Current sample counter
     int master_volume;                              ///< Master volume (Q15)
     int profile;                                    ///< Platform profile (embedded/native)
+    br_drum_synthesis_mode_t synthesis_mode;       ///< Legacy or multi-layer synthesis
 } br_drum_engine_t;
 
 /**
@@ -145,6 +153,13 @@ void br_drum_engine_reset(br_drum_engine_t* engine);
  * @param profile Profile to use (EMBEDDED or NATIVE)
  */
 void br_drum_engine_set_profile(br_drum_engine_t* engine, br_drum_profile_t profile);
+
+/**
+ * Select the synthesis implementation used for newly triggered voices.
+ * Legacy mode is the default and preserves existing engine behavior.
+ */
+void br_drum_engine_set_synthesis_mode(br_drum_engine_t* engine,
+                                        br_drum_synthesis_mode_t mode);
 
 /**
  * Get voice count
