@@ -1347,11 +1347,29 @@ static void app_main(void)
             clock_toggle();
         }
         
+        /* Grids editing toggle (Issue #126) - use ARP button when on sequencer page */
+        if (btn_edges & (1u << BTN_ARP)) {
+            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
+                sequencer_toggle_grids_editing(&sequencer_state);
+                
+                /* Update display with current Grids values */
+                sequencer_update_grids_display(&sequencer_state, grids_gen.x, grids_gen.y);
+            }
+        }
+        
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            /* If on kit select page, use knob for scrolling */
-            if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
+            /* Grids editing takes precedence when active (Issue #126) */
+            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 1) {
+                /* Editing Grids X position */
+                int8_t x = grids_gen.x;
+                x += (e > 0) ? 2 : -2;
+                if (x < 0) x = 0;
+                if (x > 127) x = 127;
+                grids_set_xy(&grids_gen, (uint8_t)x, grids_gen.y);
+                sequencer_update_grids_display(&sequencer_state, (uint8_t)x, grids_gen.y);
+            } else if (ui_get_current_page(&ui_state) == PAGE_KIT_SELECT) {
                 kit_select_handle_input(&kit_select_state, 0, e);
             } else if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 /* Drum editor: knob 1 selects drum */
@@ -1377,8 +1395,16 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            /* If on drum editor, sequencer, FX, or settings page, use knob for parameter/mode selection */
-            if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
+            /* Grids editing takes precedence when active (Issue #126) */
+            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 2) {
+                /* Editing Grids Y position */
+                int8_t y = grids_gen.y;
+                y += (e > 0) ? 2 : -2;
+                if (y < 0) y = 0;
+                if (y > 127) y = 127;
+                grids_set_xy(&grids_gen, grids_gen.x, (uint8_t)y);
+                sequencer_update_grids_display(&sequencer_state, grids_gen.x, (uint8_t)y);
+            } else if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, e, 0);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
                 /* Sequencer: knob 2 cycles through modes */

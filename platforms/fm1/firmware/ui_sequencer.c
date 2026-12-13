@@ -275,4 +275,48 @@ void sequencer_draw(const sequencer_state_t* state)
     
     /* Draw footer */
     ui_draw_footer("SEL:ROW SEQ:MODE KNOB3:ADJUST HOME:BACK");
+    draw_grids_indicator(state);
 }
+
+
+/* Grids editing functions (Issue #126) */
+void sequencer_toggle_grids_editing(sequencer_state_t* state)
+{
+    /* Cycle through editing modes: 0 -> 1 (X) -> 2 (Y) -> 0 */
+    state->grids_editing = (state->grids_editing + 1) % 3;
+}
+
+void sequencer_update_grids_display(sequencer_state_t* state, uint8_t x, uint8_t y)
+{
+    state->grids_x_display = x;
+    state->grids_y_display = y;
+}
+
+/* Draw Grids XY position indicator on screen */
+static void draw_grids_indicator(const sequencer_state_t* state)
+{
+    if (state->grids_editing == 0) {
+        return;  /* Not editing, don't show */
+    }
+    
+    /* Draw a small XY pad visualization in bottom-right corner */
+    int pad_x = 180;
+    int pad_y = 200;
+    int pad_size = 40;
+    
+    /* Background */
+    lcd_fill(pad_x, pad_y, pad_size, pad_size, C_DIM);
+    
+    /* Current position marker */
+    int marker_x = pad_x + (state->grids_x_display * pad_size) / 127;
+    int marker_y = pad_y + ((127 - state->grids_y_display) * pad_size) / 127;  /* Flip Y */
+    
+    uint16_t marker_color = (state->grids_editing == 1) ? C_HI : C_AMB;
+    lcd_fill(marker_x - 2, marker_y - 2, 5, 5, marker_color);
+    
+    /* Label */
+    char label[16];
+    snprintf(label, sizeof(label), "X:%3u Y:%3u", state->grids_x_display, state->grids_y_display);
+    draw_text_box(pad_x, pad_y - 12, pad_size, &FONT_S, label, C_GRAY, 0);
+}
+
