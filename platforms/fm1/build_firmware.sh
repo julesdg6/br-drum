@@ -154,11 +154,6 @@ if [ -d "$PROJECT_ROOT/webapp/emulator" ]; then
     echo "Updating web emulator..."
     cp "$BUILD_DIR/brdrum.fwsc" "$PROJECT_ROOT/webapp/emulator/brdrum.fwsc"
     
-    # Run version update script if it exists
-    if [ -x "$PROJECT_ROOT/webapp/emulator/update_version.sh" ]; then
-        "$PROJECT_ROOT/webapp/emulator/update_version.sh"
-    fi
-    
     echo -e "${GREEN}✓ Emulator firmware updated${NC}"
 fi
 
