@@ -398,19 +398,18 @@ static int32_t synth_snare_606(voice_t* voice, uint8_t velocity) {
     return mixed;
 }
 
-/* Improved hi-hat synthesis: bandpass-filtered noise for realistic hi-hat range */
+/* Improved hi-hat synthesis: properly filtered noise for realistic hi-hat range */
 static int32_t synth_hat(voice_t* voice, uint8_t velocity, uint8_t closed) {
     /* Generate noise with better distribution from 32-bit LFSR */
     int32_t raw_noise = noise_next();
     
-    /* Apply bandpass filter centered around 8kHz for hi-hat character
-     * This removes excessive high frequencies (>12kHz) that cause harshness */
-    int32_t filtered = bpf_process(&voice->bpf, raw_noise, 8000);
+    /* Apply very aggressive low-pass filtering to remove harsh highs
+     * Real hi-hats have most energy below 6kHz, minimal above 10kHz
+     * Use extremely aggressive cutoff for proper taming */
+    int32_t filtered = lpf_process(&voice->lpf, raw_noise, 1500);   /* ~2kHz cutoff - very aggressive */
     
-    /* Add slight low-pass to further tame the highs */
-    int32_t lp = lpf_process(&voice->lpf, filtered, 9000);  /* ~12kHz cutoff */
-    
-    return lp;
+    /* Scale down to avoid excessive level */
+    return filtered >> 1;
 }
 
 /* Improved tom synthesis: pitch modulation during decay */
