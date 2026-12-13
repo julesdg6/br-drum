@@ -278,22 +278,15 @@ static int32_t synth_kick_808(voice_t* voice, uint8_t velocity) {
     /* Generate sine wave - pure tone for deep bass character */
     int32_t sample = sine(voice->phase);
     
+    /* Boost amplitude significantly - pure sine needs more gain to be audible */
+    sample <<= 2;  /* 4x boost */
+    
     /* Apply curved decay envelope based on env_phase */
     if (voice->env_phase <= FS_LOCAL / 1000u || (voice->env_phase & 31u) == 0u)
         voice->kick_envelope = synth_kick_envelope(voice->env_phase);
     sample = (sample * voice->kick_envelope) >> 15;
 
-    /* Add filtered click for attack punch - low-passed to keep it bassy */
-    /* Real 808s have minimal high-frequency content (<5% above 2kHz) */
-    if (voice->env_phase < FS_LOCAL / 500u) {
-        int32_t noise = noise_next();
-        /* Low-pass filter at ~400Hz to remove harsh highs */
-        noise = lpf_process(&voice->lpf, noise, 300);
-        /* Scale down and add with envelope decay */
-        int32_t click = (noise * (int32_t)(FS_LOCAL / 500u - voice->env_phase)) /
-                        (int32_t)(FS_LOCAL / 500u) >> 2;
-        sample += click;
-    }
+    /* No click or noise - authentic 808 is a pure sine sweep */
     
     return sample;
 }
@@ -843,19 +836,7 @@ apply_velocity:
             out[2u * i] = mixed_l;                 /* L */
             out[2u * i + 1u] = mixed_r;            /* R */
             
-            /* DC blocker: remove any DC offset from output (Issue #121) */
-            /* y[n] = x[n] - x[n-1] + 0.995 * y[n-1] */
-            static int32_t dc_x1_l = 0, dc_y1_l = 0;
-            static int32_t dc_x1_r = 0, dc_y1_r = 0;
-            int32_t dc_out_l = mixed_l - dc_x1_l + (dc_y1_l * 995 / 1000);
-            int32_t dc_out_r = mixed_r - dc_x1_r + (dc_y1_r * 995 / 1000);
-            dc_x1_l = mixed_l;
-            dc_y1_l = dc_out_l;
-            dc_x1_r = mixed_r;
-            dc_y1_r = dc_out_r;
-            
-            out[2u * i] = dc_out_l;
-            out[2u * i + 1u] = dc_out_r;
+            /* DC blocker removed - was causing state-dependent filtering issues */
             
             voice->env_phase++;
             
@@ -1180,18 +1161,14 @@ static void app_main(void)
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
     
-    /* Set up a simple demo pattern: kick on 1 and 3, snare on 2 and 4 */
-    /* Use EUCLIDEAN mode for rows 0 (kick) and 1 (snare) */
+    /* Set up a simple demo pattern: kick only */
+    /* Use EUCLIDEAN mode for row 0 (kick) */
     row_seq_set_mode(&row_seq, 0, ROW_MODE_EUCLIDEAN);  /* Kick row */
     row_seq_set_euclidean(&row_seq, 0, 4);               /* 4 pulses per 16 steps = every 4th step */
     row_seq_set_enabled(&row_seq, 0, 1);                 /* Enable kick row */
     
-    row_seq_set_mode(&row_seq, 1, ROW_MODE_EUCLIDEAN);  /* Snare row */
-    row_seq_set_euclidean(&row_seq, 1, 4);               /* Same rhythm */
-    row_seq_set_enabled(&row_seq, 1, 1);                 /* Enable snare row */
-    
-    /* Disable rows 2-9 to prevent excessive triggering from GRIDS mode defaults (Issue #119) */
-    for (uint8_t r = 2; r < 10; r++) {
+    /* Disable ALL other rows for testing (Issue #123) */
+    for (uint8_t r = 1; r < 10; r++) {
         row_seq_set_enabled(&row_seq, r, 0);
     }
     
