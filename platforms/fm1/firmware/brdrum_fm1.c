@@ -339,7 +339,7 @@ static int32_t synth_kick_606(voice_t* voice, uint8_t velocity) {
     }
     
     /* Simple low-pass, less aggressive filtering */
-    sample = lpf_process(&voice->lpf, sample, 7000);
+    sample = lpf_process(&voice->lpf, sample, 5000);  /* Q15 for ~1kHz */
     
     return sample;
 }
@@ -354,11 +354,11 @@ static int32_t synth_snare_909(voice_t* voice, uint8_t velocity) {
     /* Noise component */
     int32_t noise_comp = noise_next();
     
-    /* Mix body and noise (60% noise, 40% body for 909 character) */
-    int32_t mixed = ((noise_comp * 3) + (body * 2)) >> 2;
+    /* Mix body and noise (50/50 for balanced 909) */
+    int32_t mixed = ((noise_comp * 2) + (body * 2)) >> 2;
     
-    /* Band-pass filter to tighten the sound (centered around 400Hz for snare body) */
-    mixed = bpf_process(&voice->bpf, mixed, 400);
+    /* Band-pass filter at 300Hz */
+    mixed = bpf_process(&voice->bpf, mixed, 300);
     
     return mixed;
 }
@@ -375,8 +375,8 @@ static int32_t synth_snare_808(voice_t* voice, uint8_t velocity) {
     /* More body emphasis for 808 character */
     int32_t mixed = ((body * 3) + (noise_comp)) >> 2;
     
-    /* Lighter filtering - 808 snares are less tight */
-    mixed = lpf_process(&voice->lpf, mixed, 10000);
+    /* Low-pass at ~8kHz (Q15 alpha = 24000) */
+    mixed = lpf_process(&voice->lpf, mixed, 24000);
     
     return mixed;
 }
@@ -393,8 +393,8 @@ static int32_t synth_snare_606(voice_t* voice, uint8_t velocity) {
     /* Noise-heavy for raw 606 character (70% noise, 30% body) */
     int32_t mixed = ((noise_comp * 7) + (body)) >> 3;
     
-    /* Tight bandpass for sharper attack (centered around 500Hz for 606 snare) */
-    mixed = bpf_process(&voice->bpf, mixed, 500);
+    /* Tight bandpass at 400Hz */
+    mixed = bpf_process(&voice->bpf, mixed, 400);
     
     return mixed;
 }
@@ -404,12 +404,11 @@ static int32_t synth_hat(voice_t* voice, uint8_t velocity, uint8_t closed) {
     /* Generate noise with better distribution from 32-bit LFSR */
     int32_t raw_noise = noise_next();
     
-    /* Apply bandpass filter centered around 8kHz for hi-hat character
-     * This removes excessive high frequencies (>12kHz) that cause harshness */
-    int32_t filtered = bpf_process(&voice->bpf, raw_noise, 8000);
+    /* Bandpass filter centered around 5kHz for hi-hat character */
+    int32_t filtered = bpf_process(&voice->bpf, raw_noise, 3000);  /* Lower center for closed HH */
     
-    /* Add slight low-pass to further tame the highs */
-    int32_t lp = lpf_process(&voice->lpf, filtered, 9000);  /* ~12kHz cutoff */
+    /* Low-pass filter at ~3kHz cutoff (Q15 alpha = 14000) */
+    int32_t lp = lpf_process(&voice->lpf, filtered, 14000);
     
     return lp;
 }
@@ -454,9 +453,8 @@ static int32_t synth_clap(voice_t* voice, uint8_t velocity) {
     uint32_t phase_in_burst = voice->env_phase % burst_period;
     int32_t sample = (phase_in_burst < burst_on) ? noise_comp : 0;
     
-    /* Band-pass filter for character - target 800-2000Hz range */
-    /* Apply low-pass to remove high frequencies above 2kHz */
-    sample = lpf_process(&voice->lpf, sample, 2000);
+    /* Low-pass at ~1.5kHz (Q15 alpha = 7000) */
+    sample = lpf_process(&voice->lpf, sample, 5000);  /* Q15 for ~1kHz */
     
     return sample;
 }
