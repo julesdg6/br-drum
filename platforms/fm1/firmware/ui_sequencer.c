@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* BR-DRUM FM-1 Sequencer Configuration UI Page Implementation */
 
+#include <stdio.h>
 #include "ui_sequencer.h"
 #include "ui_common.h"
 #include "ui_theme.h"
@@ -155,6 +156,8 @@ void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
         }
     }
 }
+
+static void draw_grids_indicator(const sequencer_state_t* state);
 
 void sequencer_draw(const sequencer_state_t* state)
 {
