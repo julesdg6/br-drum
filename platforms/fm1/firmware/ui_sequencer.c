@@ -205,6 +205,28 @@ void sequencer_draw(const sequencer_state_t* state)
         }
     }
     
+    /* Draw Grids editing help if active */
+    if (state->grids_editing != 0) {
+        char help_text[48];
+        int pos = 0;
+        
+        if (state->grids_editing == 1) {
+            help_text[pos++] = 'K'; help_text[pos++] = 'N'; help_text[pos++] = 'O';
+            help_text[pos++] = 'B'; help_text[pos++] = '1'; help_text[pos++] = ':';
+            help_text[pos++] = ' '; help_text[pos++] = 'X'; help_text[pos++] = ' ';
+            help_text[pos++] = 'P'; help_text[pos++] = 'O'; help_text[pos++] = 'S';
+        } else {
+            help_text[pos++] = 'K'; help_text[pos++] = 'N'; help_text[pos++] = 'O';
+            help_text[pos++] = 'B'; help_text[pos++] = '2'; help_text[pos++] = ':';
+            help_text[pos++] = ' '; help_text[pos++] = 'Y'; help_text[pos++] = ' ';
+            help_text[pos++] = 'P'; help_text[pos++] = 'O'; help_text[pos++] = 'S';
+        }
+        help_text[pos] = '\0';
+        
+        /* Draw help text at bottom of screen */
+        draw_text_box(UI_MARGIN_X, 225, 200, &FONT_S, help_text, C_DIM, 0);
+    }
+    
     /* Draw current row indicator */
     int current_row_y = grid_y + state->current_row * (UI_STEP_SIZE + UI_STEP_SPACING);
     lcd_fill(grid_x - 2, current_row_y - 1, 45, UI_STEP_SIZE + 2, C_AMB);
@@ -301,36 +323,66 @@ static void draw_grids_indicator(const sequencer_state_t* state)
         return;  /* Not editing, don't show */
     }
     
-    /* Draw a small XY pad visualization in bottom-right corner */
-    int pad_x = 180;
-    int pad_y = 200;
-    int pad_size = 40;
+    /* Draw XY pad visualization in bottom-right corner */
+    int pad_x = 175;
+    int pad_y = 195;
+    int pad_size = 45;
     
-    /* Background */
-    lcd_fill(pad_x, pad_y, pad_size, pad_size, C_DIM);
+    /* Background with border */
+    lcd_fill(pad_x - 2, pad_y - 2, pad_size + 4, pad_size + 4, C_DIM);
+    lcd_fill(pad_x, pad_y, pad_size, pad_size, C_BLACK);
     
-    /* Current position marker */
+    /* Highlight active axis being edited */
+    uint16_t axis_color = (state->grids_editing == 1) ? C_HI : C_AMB;
+    if (state->grids_editing == 1) {
+        /* Editing X - highlight vertical line through marker */
+        int marker_x = pad_x + (state->grids_x_display * pad_size) / 127;
+        lcd_fill(marker_x, pad_y, 1, pad_size, axis_color);
+    } else if (state->grids_editing == 2) {
+        /* Editing Y - highlight horizontal line through marker */
+        int marker_y = pad_y + ((127 - state->grids_y_display) * pad_size) / 127;
+        lcd_fill(pad_x, marker_y, pad_size, 1, axis_color);
+    }
+    
+    /* Current position marker (larger and more visible) */
     int marker_x = pad_x + (state->grids_x_display * pad_size) / 127;
-    int marker_y = pad_y + ((127 - state->grids_y_display) * pad_size) / 127;  /* Flip Y */
+    int marker_y = pad_y + ((127 - state->grids_y_display) * pad_size) / 127;
     
     uint16_t marker_color = (state->grids_editing == 1) ? C_HI : C_AMB;
-    lcd_fill(marker_x - 2, marker_y - 2, 5, 5, marker_color);
+    lcd_fill(marker_x - 3, marker_y - 3, 7, 7, marker_color);
+    /* Inner dot for clarity */
+    lcd_fill(marker_x - 1, marker_y - 1, 3, 3, C_BLACK);
     
-    /* Label - simple format without snprintf */
-    char label[32];
+    /* Mode indicator text at top */
+    char mode_label[16];
     int pos = 0;
-    label[pos++] = 'X'; label[pos++] = ':';
-    /* Simple number to string conversion */
+    if (state->grids_editing == 1) {
+        mode_label[pos++] = 'E'; mode_label[pos++] = 'D'; mode_label[pos++] = 'I'; 
+        mode_label[pos++] = 'T'; mode_label[pos++] = 'I'; mode_label[pos++] = 'N';
+        mode_label[pos++] = 'G'; mode_label[pos++] = ':'; mode_label[pos++] = 'X';
+    } else {
+        mode_label[pos++] = 'E'; mode_label[pos++] = 'D'; mode_label[pos++] = 'I';
+        mode_label[pos++] = 'T'; mode_label[pos++] = 'I'; mode_label[pos++] = 'N';
+        mode_label[pos++] = 'G'; mode_label[pos++] = ':'; mode_label[pos++] = 'Y';
+    }
+    mode_label[pos] = '\0';
+    draw_text_box(pad_x - 10, pad_y - 14, 60, &FONT_S, mode_label, axis_color, 0);
+    
+    /* Value display below pad */
+    char value_label[24];
+    pos = 0;
+    value_label[pos++] = 'X'; value_label[pos++] = ':';
     uint8_t x_val = state->grids_x_display;
-    if (x_val >= 100) label[pos++] = '0' + (x_val / 100);
-    if (x_val >= 10) label[pos++] = '0' + ((x_val / 10) % 10);
-    label[pos++] = '0' + (x_val % 10);
-    label[pos++] = ' '; label[pos++] = 'Y'; label[pos++] = ':';
+    if (x_val >= 100) value_label[pos++] = '0' + (x_val / 100);
+    if (x_val >= 10) value_label[pos++] = '0' + ((x_val / 10) % 10);
+    value_label[pos++] = '0' + (x_val % 10);
+    value_label[pos++] = ' ';
+    value_label[pos++] = 'Y'; value_label[pos++] = ':';
     uint8_t y_val = state->grids_y_display;
-    if (y_val >= 100) label[pos++] = '0' + (y_val / 100);
-    if (y_val >= 10) label[pos++] = '0' + ((y_val / 10) % 10);
-    label[pos++] = '0' + (y_val % 10);
-    label[pos] = '\0';
-    draw_text_box(pad_x, pad_y - 12, pad_size, &FONT_S, label, C_GRAY, 0);
+    if (y_val >= 100) value_label[pos++] = '0' + (y_val / 100);
+    if (y_val >= 10) value_label[pos++] = '0' + ((y_val / 10) % 10);
+    value_label[pos++] = '0' + (y_val % 10);
+    value_label[pos] = '\0';
+    draw_text_box(pad_x - 5, pad_y + pad_size + 4, 70, &FONT_S, value_label, C_GRAY, 0);
 }
 
