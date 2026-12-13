@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 env:
   BUILD_TYPE: Release
 
@@ -123,7 +126,7 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
-        tag_name: ${{ github.ref }}
+        tag_name: ${{ github.ref_name }}
         release_name: BR-DRUM ${{ github.ref_name }}
         body_path: RELEASE_NOTES.md
         draft: false
@@ -168,3 +171,23 @@ jobs:
         asset_path: ./linux-x86_64-release/br-drum-${{ github.ref_name }}-linux-x86_64-checksums.txt
         asset_name: br-drum-${{ github.ref_name }}-checksums.txt
         asset_content_type: text/plain
+
+    - name: Upload FM-1 firmware package
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./webapp/emulator/brdrum.fwsc
+        asset_name: brdrum.fwsc
+        asset_content_type: application/octet-stream
+
+    - name: Upload FM-1 firmware binary
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./webapp/emulator/brdrum.bin
+        asset_name: brdrum.bin
+        asset_content_type: application/octet-stream
