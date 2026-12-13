@@ -82,6 +82,7 @@ BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per 
 - **40 kits**: TR-808, TR-909, TR-606, LinnDrum, acoustic kits, and more
 - **10 drums per kit**: Kick, snare, hi-hats, toms, rimshot, cowbell, clap, and more
 - **Synthesis engines**: Analog percussion, FM, physical models, noise, sample playback
+- **Enhanced drum synthesis**: Optional multi-layer tone, partial, click, noise, filter, drive, and crush engine
 - **Parameter locks**: Hold a step: PRESETS gives one sound parameter another value for that step only
 
 ### Sequencing
