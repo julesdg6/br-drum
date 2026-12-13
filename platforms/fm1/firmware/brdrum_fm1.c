@@ -170,8 +170,9 @@ typedef struct {
 static int32_t bpf_process(bpf_state_t* f, int32_t input, uint16_t center_freq_hz) {
     /* Simple two-pole bandpass approximation using cascaded one-poles
      * center_freq_hz: approximate center frequency (not precise, but better than nothing)
-     * For 44.1kHz sample rate, convert Hz to Q15 coefficient */
-    uint32_t coeff = (uint32_t)((float)center_freq_hz * 65536.0f / 44100.0f);
+     * For 44.1kHz sample rate, convert Hz to Q15 coefficient using integer math
+     * coeff = (center_freq_hz * 65536) / 44100, clamped to 32767 */
+    uint32_t coeff = ((uint32_t)center_freq_hz * 65536u) / 44100u;
     if (coeff > 32767) coeff = 32767;
     
     /* High-pass section: remove DC and very low frequencies */
@@ -1008,10 +1009,10 @@ apply_velocity:
         uint32_t synth_calls = perf_synth_calls - previous_synth_calls;
         printf("PERF SUMMARY: %u calls, max %u µs, budget 2900 µs\n", 
                perf_call_count, perf_max_us);
-        printf("SYNTH STATS: %u synthesis calls in last 1000 ISRs (%.1f per ISR)\n", 
-               synth_calls, (float)synth_calls / 1000.0);
-        printf("SAMPLE STATS: %u sample frames in last 1000 ISRs (%.1f per ISR)\n",
-               sample_calls, (float)sample_calls / 1000.0);
+        printf("SYNTH STATS: %u synthesis calls in last 1000 ISRs (%u.%u per ISR)\n", 
+               synth_calls, synth_calls / 1000u, (synth_calls % 1000u) * 10u / 1000u);
+        printf("SAMPLE STATS: %u sample frames in last 1000 ISRs (%u.%u per ISR)\n",
+               sample_calls, sample_calls / 1000u, (sample_calls % 1000u) * 10u / 1000u);
         previous_synth_calls = perf_synth_calls;
         previous_sample_calls = perf_sample_calls;
     }
