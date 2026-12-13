@@ -405,7 +405,7 @@ static int32_t synth_hat(voice_t* voice, uint8_t velocity, uint8_t closed) {
     int32_t raw_noise = noise_next();
     
     /* Bandpass filter centered around 5kHz for hi-hat character */
-    int32_t filtered = bpf_process(&voice->bpf, raw_noise, 3000);  /* Lower center for closed HH */
+    int32_t filtered = bpf_process(&voice->bpf, raw_noise, closed ? 6000 : 4000);
     
     /* Low-pass filter at ~3kHz cutoff (Q15 alpha = 14000) */
     int32_t lp = lpf_process(&voice->lpf, filtered, 14000);
@@ -443,18 +443,11 @@ static int32_t synth_tom(voice_t* voice, uint8_t velocity, uint8_t tom_type) {
 
 /* Improved clap synthesis: multiple noise bursts with bandpass filtering */
 static int32_t synth_clap(voice_t* voice, uint8_t velocity) {
-    /* Clap: 3-4 short noise bursts with slight timing offsets */
+    /* Clap: Band-limited noise for handclap character */
     int32_t noise_comp = noise_next();
     
-    /* Create burst pattern: on for 5ms, off for 2ms, repeat */
-    uint32_t burst_period = FS_LOCAL / 100u;  /* 10ms period */
-    uint32_t burst_on = FS_LOCAL / 200u;      /* 5ms on */
-    
-    uint32_t phase_in_burst = voice->env_phase % burst_period;
-    int32_t sample = (phase_in_burst < burst_on) ? noise_comp : 0;
-    
-    /* Low-pass at ~1.5kHz (Q15 alpha = 7000) */
-    sample = lpf_process(&voice->lpf, sample, 5000);  /* Q15 for ~1kHz */
+    /* Low-pass filter at ~2kHz (Q15 alpha = 9500) */
+    int32_t sample = lpf_process(&voice->lpf, noise_comp, 9500);
     
     return sample;
 }
