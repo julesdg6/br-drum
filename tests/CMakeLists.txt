@@ -33,6 +33,7 @@ add_executable(test_engine test_engine.c
     ${CMAKE_SOURCE_DIR}/core/engines/engine.c
     ${CMAKE_SOURCE_DIR}/core/engines/analogue_drum.c
     ${CMAKE_SOURCE_DIR}/core/engines/linndrum_drum.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/drum_synth.c
     ${CMAKE_SOURCE_DIR}/core/dsp/oscillator.c
     ${CMAKE_SOURCE_DIR}/core/dsp/envelope.c
 )
@@ -101,6 +102,20 @@ target_include_directories(test_tr909 PRIVATE
 target_link_libraries(test_tr909 m)
 
 add_test(NAME tr909_tests COMMAND test_tr909)
+
+# Enhanced multi-layer drum synth tests
+add_executable(test_drum_synth test_drum_synth.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/drum_synth.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/oscillator.c
+)
+
+target_include_directories(test_drum_synth PRIVATE
+    ${CMAKE_SOURCE_DIR}/core
+)
+
+target_link_libraries(test_drum_synth m)
+
+add_test(NAME drum_synth_tests COMMAND test_drum_synth)
 
 # Mixer and Effects tests
 add_executable(test_mixer_effects test_mixer_effects.c

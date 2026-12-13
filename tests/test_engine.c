@@ -239,6 +239,28 @@ void test_gm_drum_mapping(void) {
 }
 
 /**
+ * Test: Enhanced synthesis is opt-in and renders through the shared engine
+ */
+void test_enhanced_synthesis_mode(void) {
+    br_drum_engine_t* engine = br_drum_engine_create();
+    float output_buffer[128] = {0};
+    float* outputs[1] = {output_buffer};
+
+    br_drum_engine_set_synthesis_mode(engine, BR_DRUM_SYNTH_ENHANCED);
+    br_drum_trigger_note(engine, 36, 1.0f);
+    br_drum_trigger_note(engine, 42, 0.8f);
+    br_drum_engine_process(engine, outputs, 128);
+
+    int non_zero_count = 0;
+    for (int i = 0; i < 128; i++) {
+        if (output_buffer[i] != 0.0f)
+            non_zero_count++;
+    }
+    ASSERT(non_zero_count > 0, "Enhanced mode produced no audio");
+    br_drum_engine_destroy(engine);
+}
+
+/**
  * Main test runner
  */
 int main(void) {
@@ -251,6 +273,7 @@ int main(void) {
     RUN_TEST(test_process_silence);
     RUN_TEST(test_engine_reset);
     RUN_TEST(test_gm_drum_mapping);
+    RUN_TEST(test_enhanced_synthesis_mode);
     
     printf("\n=== Test Summary ===\n");
     printf("Passed: %d\n", tests_passed);
