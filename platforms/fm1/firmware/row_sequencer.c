@@ -217,8 +217,12 @@ void row_seq_tick(row_sequencer_t* seq, uint32_t num_samples)
         }
     }
     
-    /* If step didn't advance, don't re-evaluate triggers */
+    /* If step didn't advance, clear triggers and return */
     if (!step_advanced) {
+        for (i = 0; i < 10; i++) {
+            seq->rows[i].triggered = 0;
+            seq->rows[i].accent = 0;
+        }
         return;
     }
     

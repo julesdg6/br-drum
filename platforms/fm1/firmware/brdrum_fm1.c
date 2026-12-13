@@ -804,6 +804,15 @@ static void app_audio(int32_t *out, uint32_t n)
         int32_t env_value = 0, env_step = 0;
         uint32_t env_end = voice->env_phase;
         
+        /* DEBUG: Log env_phase at start of each block */
+        static uint32_t debug_env_block_count = 0;
+        if (debug_env_block_count < 10 && voice->type == DRUM_KICK) {
+            #ifdef DINGHY_HOST
+            printf("BEFORE_LOOP #%u: env_phase=%u, active=%u, n=%u\n",
+                   debug_env_block_count, voice->env_phase, voice->active, n);
+            #endif
+        }
+        
         /* Render n frames for this voice */
         for (i = 0; i < n; i++) {
             int32_t sample = 0;
@@ -887,6 +896,15 @@ apply_velocity:
             
             voice->env_phase++;
             
+            /* DEBUG: Log env_phase increment */
+            static uint32_t debug_env_inc_count = 0;
+            if (debug_env_inc_count < 20 && voice->type == DRUM_KICK) {
+                #ifdef DINGHY_HOST
+                printf("ENV_INC #%u: env_phase now=%u\n", debug_env_inc_count, voice->env_phase);
+                #endif
+                debug_env_inc_count++;
+            }
+            
             /* Check if envelope is done */
             if ((voice->sample_data != 0 && voice->sample_pos >= voice->sample_len) ||
                 voice->env_phase >= FS_LOCAL / 2u +
@@ -900,6 +918,34 @@ apply_velocity:
                 break;
             }
         }
+    }
+    
+    /* DEBUG: Dump buffer after first non-zero audio detected */
+    static uint32_t debug_post_nonzero_count = 0;
+    static int nonzero_detected = 0;
+    
+    /* Check if this block has non-zero audio */
+    int has_audio = 0;
+    for (uint32_t j = 0; j < n && j < 50; j++) {
+        if (out[2u * j] != 0 || out[2u * j + 1u] != 0) {
+            has_audio = 1;
+            break;
+        }
+    }
+    
+    if (has_audio && !nonzero_detected) {
+        nonzero_detected = 1;
+    }
+    
+    if (nonzero_detected && debug_post_nonzero_count < 3) {
+        #ifdef DINGHY_HOST
+        printf("AUDIO_BUFFER #%u: ", debug_post_nonzero_count);
+        for (uint32_t j = 0; j < 50 && j < n; j++) {
+            printf("%d ", out[2u * j]);
+        }
+        printf("\n");
+        #endif
+        debug_post_nonzero_count++;
     }
     
     /* DEBUG: Find first non-zero audio block */
@@ -997,6 +1043,13 @@ static void app_idle(void)
 
 static void play_drum(uint8_t type, uint8_t velocity)
 {
+    /* DEBUG: Count play_drum calls */
+    static uint32_t debug_play_drum_count = 0;
+    #ifdef DINGHY_HOST
+    printf("PLAY_DRUM #%u: type=%u, vel=%u\n", debug_play_drum_count, type, velocity);
+    #endif
+    debug_play_drum_count++;
+    
     uint32_t v, selected = NV;
 
     /* Retrigger the same drum, otherwise use a free voice or steal the oldest. */
