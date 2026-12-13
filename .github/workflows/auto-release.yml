@@ -7,7 +7,7 @@ on:
 
 permissions:
   contents: write
-  actions: write
+  pull-requests: write
 
 concurrency:
   group: release-merged-pr
@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   release:
-    if: github.event.pull_request.merged == true
+    if: >-
+      github.event.pull_request.merged == true &&
+      !startsWith(github.event.pull_request.head.ref, 'automation/release-')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout merged master
@@ -66,28 +68,77 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "automation/release-${{ github.event.pull_request.number }}"
           git add VERSION README.md \
             platforms/fm1/firmware/brdrum_fm1.c \
             webapp/emulator/index.html webapp/emulator/brdrum.fwsc webapp/emulator/brdrum.bin \
             webapp/installer/index.html platforms/fm1/web_installer/index.html
           git commit -m "chore: release ${{ steps.version.outputs.tag }} [skip ci]"
-          git push origin master
+          git push origin "automation/release-${{ github.event.pull_request.number }}"
+
+      - name: Create release PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr create \
+            --base master \
+            --head "automation/release-${{ github.event.pull_request.number }}" \
+            --title "chore: publish firmware release ${{ steps.version.outputs.tag }}" \
+            --body "Automated firmware/version update for merged PR #${{ github.event.pull_request.number }}."
+
+  publish:
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'automation/release-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout released master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Read release version
+        id: version
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake python3 git wget python3-pip
+          python3 -m pip install --break-system-packages Pillow
+
+      - name: Install Dinghy and JieLi toolchain
+        run: |
+          git clone https://github.com/zvenson/dinghy.git "$HOME/dinghy"
+          chmod +x "$HOME/dinghy/tools/get_toolchain.sh"
+          "$HOME/dinghy/tools/get_toolchain.sh"
+          git clone https://github.com/jeffreywugz/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+
+      - name: Build released firmware
+        run: |
+          chmod +x platforms/fm1/build_firmware.sh
+          platforms/fm1/build_firmware.sh
+          test -s build/fm1/brdrum.fwsc
+          test -s build/fm1/brdrum.bin
 
       - name: Create release tag
         run: |
-          git tag "${{ steps.version.outputs.tag }}"
-          git push origin "${{ steps.version.outputs.tag }}"
+          if ! git ls-remote --exit-code origin "refs/tags/${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            git tag "${{ steps.version.outputs.tag }}"
+            git push origin "${{ steps.version.outputs.tag }}"
+          fi
 
       - name: Publish firmware release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" \
-            build/fm1/brdrum.fwsc build/fm1/brdrum.bin \
-            --title "BR-DRUM ${{ steps.version.outputs.tag }}" \
-            --notes "Automated firmware release for the merged PR #${{ github.event.pull_request.number }}."
-
-      - name: Deploy updated GitHub Pages
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run deploy-pages.yml --ref master
+          if ! gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            gh release create "${{ steps.version.outputs.tag }}" \
+              build/fm1/brdrum.fwsc build/fm1/brdrum.bin \
+              --title "BR-DRUM ${{ steps.version.outputs.tag }}" \
+              --notes "Automated firmware release after merged PR #${{ github.event.pull_request.number }}."
+          fi
