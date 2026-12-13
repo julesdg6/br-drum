@@ -263,7 +263,7 @@ cd platforms/fm1
 python3 tests/validate_drum_synthesis.py
 ```
 
-The FM-1 ARP button opens the full-screen Grids editor. Grids starts at `(0,0)`, and every drum row configured for Grids receives its mapped pattern triggers. Merged PR releases dispatch a fresh GitHub Pages deployment after generated firmware files are published.
+The FM-1 ARP button opens the full-screen Grids editor. Grids starts at `(0,0)`, and every drum row configured for Grids receives its mapped pattern triggers. Merged PR releases prepare a protected-master release PR, then publish the firmware tag and assets after that PR is merged.
 
 Every merged pull request automatically increments the firmware version, rebuilds the FM-1 firmware, updates the emulator and installer pages, and deploys the latest files to GitHub Pages. Pull requests must also update this README.
 
