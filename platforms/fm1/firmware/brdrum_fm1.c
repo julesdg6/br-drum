@@ -504,13 +504,13 @@ static int32_t synth_cowbell(voice_t* voice, uint8_t velocity) {
 static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
     int32_t sample = 0;
     
-    /* DEBUG: Trace which drum type is being synthesized (first call only) */
+    /* DEBUG: Trace which drum type is being synthesized (first few calls) */
     static uint32_t debug_synth_traced = 0;
-    if (!debug_synth_traced) {
+    if (debug_synth_traced < 5) {
         #ifdef DINGHY_HOST
-        printf("SYNTH: type=%u kit_style=%u\n", voice->type, current_kit_style);
+        printf("SYNTH #%u: type=%u kit_style=%u\n", debug_synth_traced, voice->type, current_kit_style);
         #endif
-        debug_synth_traced = 1;
+        debug_synth_traced++;
     }
     
     switch (voice->type) {
@@ -709,11 +709,27 @@ static void app_audio(int32_t *out, uint32_t n)
     if (clk_run) {
         row_seq_tick(&row_seq, n);  /* Process exactly n samples in sync with audio */
         
+        /* DEBUG: Log sequencer state */
+        static uint32_t debug_seq_state_count = 0;
+        if (debug_seq_state_count < 20) {
+            #ifdef DINGHY_HOST
+            printf("SEQ_STATE #%u: step=%u, counter=%u/%u\n",
+                   debug_seq_state_count, row_seq.current_step, 
+                   row_seq.step_counter, row_seq.samples_per_step);
+            for (uint8_t k = 0; k < 3; k++) {  /* Only check first 3 rows */
+                if (row_seq.rows[k].triggered) {
+                    printf("  row[%u]: triggered=1, enabled=%u\n", k, row_seq.rows[k].enabled);
+                }
+            }
+            #endif
+            debug_seq_state_count++;
+        }
+        
         /* Trigger drums based on row sequencer output */
         for (uint8_t k = 0; k < 10u; k++) {
             if (row_seq_get_trigger(&row_seq, k)) {
                 debug_trigger_count_ext++;
-                uint8_t velocity = row_seq_get_accent(&row_seq, k) ? 127 : 100;
+                uint8_t velocity = 100;  /* Force consistent with panel keys */
                 
                 /* Map row index to drum type */
                 switch (k) {
@@ -734,6 +750,29 @@ static void app_audio(int32_t *out, uint32_t n)
     /* Note: MIDI/panel triggers work regardless of transport state (Issue #54 fix) */
     /* Voices are triggered by play_drum() which sets voice->trigger flag */
     /* The voice rendering loop below processes all triggered voices */
+    
+    /* DEBUG: Log all active voices */
+    #ifdef DINGHY_HOST
+    static uint32_t debug_active_voices_count = 0;
+    if (debug_active_voices_count < 10) {
+        int active_count = 0;
+        for (uint8_t vv = 0; vv < NV; vv++) {
+            if (voices[vv].active || voices[vv].trigger) {
+                active_count++;
+            }
+        }
+        if (active_count > 0) {
+            printf("ACTIVE_VOICES #%u: count=%d\n", debug_active_voices_count, active_count);
+            for (uint8_t vv = 0; vv < NV; vv++) {
+                if (voices[vv].active || voices[vv].trigger) {
+                    printf("  voice[%u]: type=%u, active=%u, trigger=%u, vel=%u\n",
+                           vv, voices[vv].type, voices[vv].active, voices[vv].trigger, voices[vv].velocity);
+                }
+            }
+            debug_active_voices_count++;
+        }
+    }
+    #endif
     
     for (v = 0; v < NV; v++) {
         voice_t *voice = &voices[v];
@@ -861,6 +900,30 @@ apply_velocity:
                 break;
             }
         }
+    }
+    
+    /* DEBUG: Find first non-zero audio block */
+    static uint32_t debug_block_count = 0;
+    static int found_nonzero = 0;
+    if (!found_nonzero) {
+        int has_nonzero = 0;
+        for (uint32_t j = 0; j < n && j < 100; j++) {
+            if (out[2u * j] != 0 || out[2u * j + 1u] != 0) {
+                has_nonzero = 1;
+                break;
+            }
+        }
+        if (has_nonzero) {
+            #ifdef DINGHY_HOST
+            printf("FIRST_NONZERO at block %u: ", debug_block_count);
+            for (uint32_t j = 0; j < 10 && j < n; j++) {
+                printf("%d ", out[2u * j]);
+            }
+            printf("\n");
+            #endif
+            found_nonzero = 1;
+        }
+        debug_block_count++;
     }
     
     /* DC blocker on final mixed output (Issue #121) */
