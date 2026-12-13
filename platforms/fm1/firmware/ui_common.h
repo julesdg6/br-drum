@@ -33,6 +33,7 @@ typedef enum {
     PAGE_KIT_SELECT,
     PAGE_DRUM_EDITOR,
     PAGE_SEQUENCER,
+    PAGE_GRIDS,
     PAGE_FX,
     PAGE_SETTINGS,
     PAGE_COUNT

@@ -263,6 +263,8 @@ cd platforms/fm1
 python3 tests/validate_drum_synthesis.py
 ```
 
+The FM-1 ARP button opens the full-screen Grids editor. Grids starts at `(0,0)`, and every drum row configured for Grids receives its mapped pattern triggers.
+
 ---
 
 ## Contributing

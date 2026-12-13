@@ -25,6 +25,10 @@ void sequencer_init(sequencer_state_t* state);
 void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
                             int8_t knob1_delta, int8_t knob2_delta, int8_t knob3_delta);
 void sequencer_draw(const sequencer_state_t* state);
+void sequencer_draw_grids_fullscreen(const sequencer_state_t* state,
+                                     uint8_t x, uint8_t y);
+void sequencer_sync_row_sequencer(const sequencer_state_t* state,
+                                  row_sequencer_t* seq);
 
 /* Grids editing functions (Issue #126) */
 void sequencer_toggle_grids_editing(sequencer_state_t* state);
