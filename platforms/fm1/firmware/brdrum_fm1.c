@@ -843,6 +843,20 @@ apply_velocity:
             out[2u * i] = mixed_l;                 /* L */
             out[2u * i + 1u] = mixed_r;            /* R */
             
+            /* DC blocker: remove any DC offset from output (Issue #121) */
+            /* y[n] = x[n] - x[n-1] + 0.995 * y[n-1] */
+            static int32_t dc_x1_l = 0, dc_y1_l = 0;
+            static int32_t dc_x1_r = 0, dc_y1_r = 0;
+            int32_t dc_out_l = mixed_l - dc_x1_l + (dc_y1_l * 995 / 1000);
+            int32_t dc_out_r = mixed_r - dc_x1_r + (dc_y1_r * 995 / 1000);
+            dc_x1_l = mixed_l;
+            dc_y1_l = dc_out_l;
+            dc_x1_r = mixed_r;
+            dc_y1_r = dc_out_r;
+            
+            out[2u * i] = dc_out_l;
+            out[2u * i + 1u] = dc_out_r;
+            
             voice->env_phase++;
             
             /* Check if envelope is done */
@@ -858,6 +872,28 @@ apply_velocity:
                 break;
             }
         }
+    }
+    
+    /* DC blocker on final mixed output (Issue #121) */
+    /* Apply after all voices have been rendered and mixed into out[] */
+    for (i = 0; i < n; i++) {
+        static int32_t dc_x1_l = 0, dc_y1_l = 0;
+        static int32_t dc_x1_r = 0, dc_y1_r = 0;
+        
+        int32_t in_l = out[2u * i];
+        int32_t in_r = out[2u * i + 1u];
+        
+        /* y[n] = x[n] - x[n-1] + 0.995 * y[n-1] */
+        int32_t dc_out_l = in_l - dc_x1_l + (dc_y1_l * 995 / 1000);
+        int32_t dc_out_r = in_r - dc_x1_r + (dc_y1_r * 995 / 1000);
+        
+        dc_x1_l = in_l;
+        dc_y1_l = dc_out_l;
+        dc_x1_r = in_r;
+        dc_y1_r = dc_out_r;
+        
+        out[2u * i] = dc_out_l;
+        out[2u * i + 1u] = dc_out_r;
     }
     
     /* Performance measurement: log ISR execution time */
