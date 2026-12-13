@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: release-merged-pr
@@ -16,6 +18,9 @@ jobs:
   release:
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout merged master
         uses: actions/checkout@v4
@@ -85,3 +90,15 @@ jobs:
             build/fm1/brdrum.fwsc build/fm1/brdrum.bin \
             --title "BR-DRUM ${{ steps.version.outputs.tag }}" \
             --notes "Automated firmware release for the merged PR #${{ github.event.pull_request.number }}."
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
