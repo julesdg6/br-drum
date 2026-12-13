@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* BR-DRUM FM-1 Sequencer Configuration UI Page Implementation */
 
-#include <stdio.h>
 #include "ui_sequencer.h"
 #include "ui_common.h"
 #include "ui_theme.h"
@@ -317,9 +316,21 @@ static void draw_grids_indicator(const sequencer_state_t* state)
     uint16_t marker_color = (state->grids_editing == 1) ? C_HI : C_AMB;
     lcd_fill(marker_x - 2, marker_y - 2, 5, 5, marker_color);
     
-    /* Label */
-    char label[16];
-    snprintf(label, sizeof(label), "X:%3u Y:%3u", state->grids_x_display, state->grids_y_display);
+    /* Label - simple format without snprintf */
+    char label[32];
+    int pos = 0;
+    label[pos++] = 'X'; label[pos++] = ':';
+    /* Simple number to string conversion */
+    uint8_t x_val = state->grids_x_display;
+    if (x_val >= 100) label[pos++] = '0' + (x_val / 100);
+    if (x_val >= 10) label[pos++] = '0' + ((x_val / 10) % 10);
+    label[pos++] = '0' + (x_val % 10);
+    label[pos++] = ' '; label[pos++] = 'Y'; label[pos++] = ':';
+    uint8_t y_val = state->grids_y_display;
+    if (y_val >= 100) label[pos++] = '0' + (y_val / 100);
+    if (y_val >= 10) label[pos++] = '0' + ((y_val / 10) % 10);
+    label[pos++] = '0' + (y_val % 10);
+    label[pos] = '\0';
     draw_text_box(pad_x, pad_y - 12, pad_size, &FONT_S, label, C_GRAY, 0);
 }
 
