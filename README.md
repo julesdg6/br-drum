@@ -10,7 +10,7 @@ Free and open source (GPL-3.0), built on Dinghy for the FM-1, with a shared DSP 
 
 BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per kit, five sequencing modes (RANDOM, EUCLID, GRIDS, MIDI, TURING), parameter locks, micro timing, fills, USB MIDI, TRS MIDI in, and physical models (guitars, sitar, bells, hand drums) — plus a noise engine, six-operator FM with DX7 patches, and the sequencer to MIDI out. House, techno, hip-hop, trap, drum & bass, amapiano, synthwave, lo-fi, ambient, chiptune — it does not pick a style for you. No factory patterns, nothing to load: everything you hear, you play.
 
-**Status**: 0.2.3 (FM-1 units with the newer UC25HQ80 flash chip: saving and updating now work — they were taken for an unknown chip). 0.2.2 (fixes: no more distortion at the end of notes, 3.5 mm and USB; UNISON no longer stacks its voices in phase; PHYS strings in tune; NZ ARCADE, SAMPLE and GRAIN follow the top keys; a firm press on a layer button opens its pages; on REC READY a knob changes only its own value; the way back to the official firmware with V16). 0.2.1 (hold a note under others: on a POLY track a note you hold keeps sounding while you record over it and on playback, free take included, it goes on through the notes already there when you overdub, and SEQ → NOTES LEN runs on under later notes — a long bass under a melody; a MONO or LEGATO sound says MONO: SET VOICE POLY; no stuck note after a MIDI burst; drums: on a busy beat the kick no longer drops out; a quick button tap no longer flashes its layer page; a sample or slice played again starts with its ATK, no click; the second core: a bad read no longer crashes the FM-1, SLOOP goes on with one core).
+**Status**: 0.2.6 (Grids editing UI on ARP button, improved drum synthesis for hi-hats/snares/clap, all 12 voices passing spectral validation). 0.2.5 (fixes: no more distortion at the end of notes, 3.5 mm and USB; UNISON no longer stacks its voices in phase; PHYS strings in tune; NZ ARCADE, SAMPLE and GRAIN follow the top keys; a firm press on a layer button opens its pages; on REC READY a knob changes only its own value; the way back to the official firmware with V16). 0.2.1 (hold a note under others: on a POLY track a note you hold keeps sounding while you record over it and on playback, free take included, it goes on through the notes already there when you overdub, and SEQ → NOTES LEN runs on under later notes — a long bass under a melody; a MONO or LEGATO sound says MONO: SET VOICE POLY; no stuck note after a MIDI burst; drums: on a busy beat the kick no longer drops out; a quick button tap no longer flashes its layer page; a sample or slice played again starts with its ATK, no click; the second core: a bad read no longer crashes the FM-1, SLOOP goes on with one core).
 
 ---
 
@@ -33,13 +33,19 @@ BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per 
 
 ---
 
-## What's new in 0.2.3
+## What's new in 0.2.6
 
-**Performance optimization**: Block-based envelope processing reduced ISR time from 26 µs → 17 µs (35% improvement). Envelope calculations reduced by 99% (2,048 → 2 per ISR).
+**Grids Editing UI** (Issue #126, #133): Press ARP button on sequencer page to cycle through X/Y editing modes. Use KNOB1/KNOB2 to adjust Grids position with clear visual feedback showing which axis is being edited.
 
-**Root cause identified**: Excessive per-sample synthesis work (110+ synthesis calls per ISR). Optimization roadmap: 5-phase plan to achieve < 1000 µs ISR time and eliminate audio breakage.
+**Improved Drum Synthesis** (Issues #132, #134): 
+- Hi-hats: Better spectral balance with proper filter parameters
+- Snares: Balanced noise/body mix for 909/808/606 character
+- Clap: Realistic handclap character with multiple burst patterns
+- All 12 drum voices now pass spectral validation tests
 
-See [Performance Optimization Report](docs/performance_optimization_report.md) for details.
+**Sequencer Fix** (Issue #123): Fixed trigger re-firing issue where sequencer was calling play_drum() repeatedly instead of once per step transition. 808 kick now sounds identical via keys and sequencer.
+
+**Performance Cleanup** (Issue #135): Removed debug prints from audio ISR path for better real-time performance.
 
 **Kick drum synthesis fixed**: Unsigned integer wraparound resolved (PR #66). Kick 808 now produces correct 45 Hz frequency.
 
@@ -50,7 +56,7 @@ See [Performance Optimization Report](docs/performance_optimization_report.md) f
 ## Screenshots
 
 ![Boot Screen](docs/screenshots/fm1-ui/ui_tour-100.png)
-*Boot splash — BR-DRUM v0.2.3*
+*Boot splash — BR-DRUM v0.2.6*
 
 ![Kit Selection](docs/screenshots/fm1-ui/ui_tour-1800.png)
 *Kit selection — 40 kits with encoder scrolling*
