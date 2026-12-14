@@ -27,7 +27,7 @@ static const char* PAGE_NAMES[PAGE_COUNT] = {
 
 void ui_init(ui_state_t* state)
 {
-    state->current_page = PAGE_BOOT;
+    state->current_page = PAGE_PERFORMANCE;
     state->previous_page = PAGE_BOOT;
     state->last_button_state = 0;
     state->page_enter_time = 0;

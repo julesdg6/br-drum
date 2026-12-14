@@ -1582,8 +1582,8 @@ static void app_main(void)
     uint32_t samples_per_step = 0;            /* Cached: samples per step at current BPM */
     int bpm = 120;                            /* Default tempo */
     
-    /* Initialize color palette (GREEN theme) before any drawing */
-    palette_set(0);
+    /* Initialize color palette before any drawing */
+    palette_set(4);  /* MONO palette - greyscale hierarchy */
     
     /* Draw splash screen on boot */
     draw_splash();

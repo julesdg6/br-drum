@@ -4,11 +4,16 @@
 
 static const br_drum_kit_processing_config_t PRESETS[
     BR_DRUM_KIT_STYLE_COUNT] = {
+    /* STUDIO: Clean, transparent - reference sound */
     {16, 0, 0, 0, "STUDIO"},
-    {12, 16, 24, 0, "SOFT"},
-    {16, 0, 96, 0, "PUNCHY"},
-    {16, 0, 32, 32, "BRIGHT"},
-    {8, 48, 48, 0, "DUSTY"}
+    /* SOFT/DEEP: Warm, rounded - heavier crush, moderate drive, slight LPF emulation via reduced highs */
+    {10, 32, 48, 0, "SOFT"},
+    /* PUNCHY/TIGHT: Aggressive transient shaping - high drive, no crush for clarity */
+    {16, 0, 112, 0, "PUNCHY"},
+    /* BRIGHT: Crisp and forward - moderate drive + significant HPF for air */
+    {14, 0, 48, 56, "BRIGHT"},
+    /* DUSTY/LOFI: Heavy degradation - aggressive crush + snh + drive for character */
+    {6, 64, 64, 0, "DUSTY"}
 };
 
 static int32_t clamp_sample(int32_t sample)
