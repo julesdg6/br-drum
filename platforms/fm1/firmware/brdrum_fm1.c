@@ -100,6 +100,8 @@ int32_t debug_env_value_log[50] = {0};
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
+#include "kit_processing.h"
+#include "kit_processing.c"
 #include "ui_common.c"
 #include "ui_kit_select.c"
 #include "ui_drum_editor.c"
@@ -113,6 +115,8 @@ int32_t debug_env_value_log[50] = {0};
 
 /* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
 uint8_t current_kit = 1;  /* Start with SYNTHESIS kit for proper drum sounds */
+uint8_t current_kit_processing_style = BR_DRUM_KIT_STYLE_STUDIO;
+br_drum_kit_processing_state_t kit_processing_state[2];
 uint8_t current_pattern_slot = 0;  /* Current pattern save/load slot (Task 6 dashboard) */
 
 #define KIT_ACOUSTIC 0
@@ -957,6 +961,18 @@ apply_velocity:
         debug_block_count++;
     }
     
+    {
+        const br_drum_kit_processing_config_t *processing =
+            br_drum_kit_processing_preset(
+                (br_drum_kit_style_t)current_kit_processing_style);
+        for (i = 0; i < n; i++) {
+            out[2u * i] = br_drum_kit_processing_apply(
+                &kit_processing_state[0], processing, out[2u * i]);
+            out[2u * i + 1u] = br_drum_kit_processing_apply(
+                &kit_processing_state[1], processing, out[2u * i + 1u]);
+        }
+    }
+
     /* DC blocker on final mixed output (Issue #121) */
     /* Apply after all voices have been rendered and mixed into out[] */
     for (i = 0; i < n; i++) {
@@ -1132,7 +1148,7 @@ static void draw_splash(void)
     lcd_blit(0, 0, 240, 240, splash_bitmap);
     
     /* Draw version text on top of splash screen */
-    draw_text_box(80, 220, 80, &FONT_S, "v0.2.5", C_AMB, 1);
+    draw_text_box(80, 220, 80, &FONT_S, "v0.2.14", C_AMB, 1);
 }
 
 /* Draw UI page based on current state */
@@ -1236,6 +1252,11 @@ static void draw_ui_page(void)
     case PAGE_SEQUENCER:
         sequencer_draw(&sequencer_state);
         break;
+
+    case PAGE_GRIDS:
+        sequencer_draw_grids_fullscreen(&sequencer_state,
+                                        grids_gen.x, grids_gen.y);
+        break;
         
     case PAGE_FX:
         fx_draw(&fx_state);
@@ -1270,17 +1291,6 @@ static void app_main(void)
     /* Initialize row sequencer */
     row_seq_init(&row_seq, &grids_gen);
     
-    /* Set up a simple demo pattern: kick only */
-    /* Use EUCLIDEAN mode for row 0 (kick) */
-    row_seq_set_mode(&row_seq, 0, ROW_MODE_EUCLIDEAN);  /* Kick row */
-    row_seq_set_euclidean(&row_seq, 0, 4);               /* 4 pulses per 16 steps = every 4th step */
-    row_seq_set_enabled(&row_seq, 0, 1);                 /* Enable kick row */
-    
-    /* Disable ALL other rows for testing (Issue #123) */
-    for (uint8_t r = 1; r < 10; r++) {
-        row_seq_set_enabled(&row_seq, r, 0);
-    }
-    
     /* Set BPM to 120 for reasonable tempo */
     row_seq_set_bpm(&row_seq, 120);
     
@@ -1289,8 +1299,10 @@ static void app_main(void)
     
     /* Initialize UI pages */
     kit_select_init(&kit_select_state);
+    kit_select_set_kit(&kit_select_state, current_kit);
     drum_editor_init(&drum_editor_state);
     sequencer_init(&sequencer_state);
+    sequencer_sync_row_sequencer(&sequencer_state, &row_seq);
     fx_init(&fx_state);
     settings_init(&settings_state);
     
@@ -1332,22 +1344,10 @@ static void app_main(void)
             clock_toggle();
         }
         
-        /* Grids editing toggle (Issue #126) - use ARP button when on sequencer page */
-        if (btn_edges & (1u << BTN_ARP)) {
-            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
-                sequencer_toggle_grids_editing(&sequencer_state);
-                
-                /* Update display with current Grids values */
-                sequencer_update_grids_display(&sequencer_state, grids_gen.x, grids_gen.y);
-            }
-        }
-        
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            /* Grids editing takes precedence when active (Issue #126) */
-            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 1) {
-                /* Editing Grids X position */
+            if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
                 int8_t x = grids_gen.x;
                 x += (e > 0) ? 2 : -2;
                 if (x < 0) x = 0;
@@ -1380,9 +1380,7 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            /* Grids editing takes precedence when active (Issue #126) */
-            if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER && sequencer_state.grids_editing == 2) {
-                /* Editing Grids Y position */
+            if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
                 int8_t y = grids_gen.y;
                 y += (e > 0) ? 2 : -2;
                 if (y < 0) y = 0;
@@ -1426,6 +1424,8 @@ static void app_main(void)
                 settings_handle_input(&settings_state, 0, 0, 0, e);
             }
         }
+
+        sequencer_sync_row_sequencer(&sequencer_state, &row_seq);
         
         /* MIDI in: notes from USB or TRS jack */
         midi_poll(0);

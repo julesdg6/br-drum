@@ -10,6 +10,13 @@
 
 #include "row_sequencer.h"
 
+/* Map every drum row to one of the three Grids pattern parts. */
+static const uint8_t grids_row_part[10] = {
+    GRIDS_PART_BD, GRIDS_PART_SD, GRIDS_PART_HH, GRIDS_PART_HH,
+    GRIDS_PART_SD, GRIDS_PART_BD, GRIDS_PART_BD, GRIDS_PART_BD,
+    GRIDS_PART_SD, GRIDS_PART_SD
+};
+
 /* Simple LFSR for deterministic randomness */
 static uint32_t row_seq_prng_next(uint32_t* state)
 {
@@ -17,6 +24,28 @@ static uint32_t row_seq_prng_next(uint32_t* state)
     uint32_t bit = ((*state >> 0) ^ (*state >> 2) ^ (*state >> 3) ^ (*state >> 5)) & 1u;
     *state = (*state >> 1) | (bit << 15);
     return *state;
+}
+
+static void row_seq_bjorklund_build(int level,
+                                    const uint8_t* counts,
+                                    const uint8_t* remainders,
+                                    uint8_t* pattern,
+                                    uint8_t* index)
+{
+    uint8_t count;
+
+    if (level == -1) {
+        pattern[(*index)++] = 0;
+    } else if (level == -2) {
+        pattern[(*index)++] = 1;
+    } else {
+        for (count = 0; count < counts[level]; count++) {
+            row_seq_bjorklund_build(level - 1, counts, remainders, pattern, index);
+        }
+        if (remainders[level] != 0) {
+            row_seq_bjorklund_build(level - 2, counts, remainders, pattern, index);
+        }
+    }
 }
 
 void row_seq_init(row_sequencer_t* seq, grids_pattern_generator_t* grids)
@@ -33,7 +62,7 @@ void row_seq_init(row_sequencer_t* seq, grids_pattern_generator_t* grids)
     seq->bpm = 120;
     seq->current_step = 0;
     seq->step_counter = 0;
-    seq->samples_per_step = (44100 * 60) / (seq->bpm * 8);  /* Eighth notes */
+    seq->samples_per_step = (44100 * 60) / (seq->bpm * 4);  /* Sixteenth notes */
     
     /* Initialize each row to GRIDS mode by default */
     for (i = 0; i < 10; i++) {
@@ -48,6 +77,7 @@ void row_seq_init(row_sequencer_t* seq, grids_pattern_generator_t* grids)
         
         /* Default Euclidean config */
         seq->rows[i].euclidean.pulses = 4;
+        seq->rows[i].euclidean.rotation = 0;
         seq->rows[i].euclidean.step = 0;
         
         /* Default Turing config */
@@ -94,6 +124,14 @@ void row_seq_set_euclidean(row_sequencer_t* seq, uint8_t row, uint8_t pulses)
     }
 }
 
+void row_seq_set_euclidean_rotation(row_sequencer_t* seq, uint8_t row, uint8_t rotation)
+{
+    if (row < 10) {
+        seq->rows[row].euclidean.rotation = rotation % ROW_SEQ_MAX_STEPS;
+        row_seq_generate_euclidean(&seq->rows[row].euclidean);
+    }
+}
+
 void row_seq_set_random_prob(row_sequencer_t* seq, uint8_t row, uint8_t probability)
 {
     if (row < 10) {
@@ -114,7 +152,7 @@ void row_seq_set_bpm(row_sequencer_t* seq, int bpm)
 {
     if (bpm >= 40 && bpm <= 300) {
         seq->bpm = bpm;
-        seq->samples_per_step = (44100 * 60) / (bpm * 8);
+        seq->samples_per_step = (44100 * 60) / (bpm * 4);
     }
 }
 
@@ -127,32 +165,44 @@ void row_seq_midi_trigger(row_sequencer_t* seq, uint8_t row)
 
 void row_seq_generate_euclidean(euclidean_config_t* config)
 {
-    /* Bjorklund algorithm for Euclidean rhythms */
+    uint8_t counts[ROW_SEQ_MAX_STEPS];
+    uint8_t remainders[ROW_SEQ_MAX_STEPS];
+    uint8_t canonical[ROW_SEQ_MAX_STEPS];
     uint8_t pulses = config->pulses;
     uint8_t steps = ROW_SEQ_MAX_STEPS;
-    
+    uint8_t level = 0;
+    uint8_t divisor;
+    uint8_t index = 0;
+    uint8_t i;
+
     if (pulses == 0 || pulses > steps) {
-        memset(config->pattern, 0, steps);
+        for (i = 0; i < steps; i++) {
+            config->pattern[i] = 0;
+        }
         return;
     }
-    
-    /* Simple algorithm: distribute pulses as evenly as possible */
-    uint8_t i, j;
-    uint32_t accumulator = 0;
-    uint32_t threshold = steps / pulses;
-    uint32_t remainder = steps % pulses;
-    
-    memset(config->pattern, 0, steps);
-    
-    /* Place pulses with even distribution using modulo */
-    for (i = 0; i < pulses; i++) {
-        j = accumulator % steps;
-        config->pattern[j] = 1;
-        accumulator += threshold;
-        if (remainder > 0 && i < remainder) {
-            accumulator += 1;
-            remainder--;
+
+    if (pulses == steps) {
+        for (i = 0; i < steps; i++) {
+            config->pattern[i] = 1;
         }
+        return;
+    }
+
+    divisor = steps - pulses;
+    remainders[0] = pulses;
+    while (remainders[level] > 1) {
+        counts[level] = divisor / remainders[level];
+        remainders[level + 1] = divisor % remainders[level];
+        divisor = remainders[level];
+        level++;
+    }
+    counts[level] = divisor;
+
+    row_seq_bjorklund_build((int)level, counts, remainders, canonical, &index);
+
+    for (i = 0; i < steps; i++) {
+        config->pattern[(i + config->rotation) % steps] = canonical[i];
     }
 }
 
@@ -269,17 +319,13 @@ void row_seq_tick(row_sequencer_t* seq, uint32_t num_samples)
                 uint8_t triggers = grids_get_triggers(seq->grids);
                 uint8_t accents = grids_get_accents(seq->grids);
                 
-                /* Map row index to Grids part (0-2 for BD/SD/HH only)
-                 * Rows 3-9 are disabled by default to prevent multiple voices
-                 * triggering the same part simultaneously (issue #109) */
-                if (i < 3) {
-                    uint8_t part = i;  /* Row 0->BD, Row 1->SD, Row 2->HH */
-                    if (triggers & (1u << part)) {
-                        row->triggered = 1;
-                    }
-                    if (accents & (1u << part)) {
-                        row->accent = 1;
-                    }
+                /* All rows can use Grids; related drum voices share a part. */
+                uint8_t part = grids_row_part[i];
+                if (triggers & (1u << part)) {
+                    row->triggered = 1;
+                }
+                if (accents & (1u << part)) {
+                    row->accent = 1;
                 }
             }
             break;

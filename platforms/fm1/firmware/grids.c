@@ -19,8 +19,8 @@ static uint32_t grids_prng_next(uint32_t* state)
 void grids_init(grids_pattern_generator_t* gen)
 {
     /* Initialize state */
-    gen->x = 64;  /* Center of map */
-    gen->y = 64;
+    gen->x = 0;  /* Bottom-left map position */
+    gen->y = 0;
     gen->randomness = 0;
     gen->current_step = 0;
     gen->trigger_state = 0;

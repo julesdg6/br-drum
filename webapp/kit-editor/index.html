@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BR-DRUM User Kit Editor</title>
+<style>
+:root { color-scheme: dark; --bg:#101317; --panel:#1b222a; --line:#35414d; --text:#eef3f6; --muted:#9aa8b2; --accent:#f3b54a; --bad:#ff7676; --good:#82d69b; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px system-ui,sans-serif; background:var(--bg); color:var(--text); }
+main { max-width:1100px; margin:auto; padding:24px; }
+h1 { margin:0 0 6px; color:var(--accent); }
+h2 { font-size:17px; margin:0 0 12px; }
+p { color:var(--muted); }
+button, input, textarea, select { font:inherit; }
+button { border:1px solid var(--line); border-radius:6px; padding:8px 12px; background:#26313b; color:var(--text); cursor:pointer; }
+button.primary { background:var(--accent); color:#17120a; border-color:var(--accent); font-weight:700; }
+button.danger { color:#ffd0d0; }
+input, textarea, select { width:100%; padding:8px; border:1px solid var(--line); border-radius:5px; background:#11171c; color:var(--text); }
+textarea { min-height:64px; resize:vertical; }
+.toolbar, .grid { display:grid; gap:12px; }
+.toolbar { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin:18px 0; }
+.grid { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin:14px 0; }
+label { display:block; color:var(--muted); font-size:13px; margin:8px 0; }
+.piece { border:1px solid var(--line); border-radius:7px; padding:12px; margin:10px 0; cursor:pointer; }
+.piece.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.piece strong { color:var(--accent); }
+.piece small { color:var(--muted); }
+#waveform { width:100%; height:150px; background:#0b0f12; border:1px solid var(--line); border-radius:5px; }
+.status { min-height:22px; color:var(--muted); }
+.status.good { color:var(--good); }
+.status.bad { color:var(--bad); }
+.meter { color:var(--muted); font-size:13px; }
+.hidden { display:none; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; }
+</style>
+</head>
+<body>
+<main>
+    <h1>BR-DRUM User Kit Editor</h1>
+    <p>Load samples, map them to kit pieces, trim and audition them, then export a portable user-kit JSON.</p>
+
+    <div class="toolbar">
+        <button id="newKit">New kit</button>
+        <label><input id="kitInput" type="file" accept=".json,.brkit.json,application/json"> Import kit JSON</label>
+        <label><input id="sampleInput" type="file" accept="audio/wav,audio/*" multiple> Add WAV samples</label>
+        <button id="exportKit" class="primary">Export kit</button>
+    </div>
+
+    <section class="panel">
+        <h2>Kit metadata</h2>
+        <div class="grid">
+            <label>Name<input id="kitName"></label>
+            <label>Author<input id="kitAuthor"></label>
+            <label>License<input id="kitLicense" placeholder="CC0, personal, ..."></label>
+            <label>Source<input id="kitSource" placeholder="Recording or library source"></label>
+        </div>
+        <label>Description<textarea id="kitDescription"></textarea></label>
+        <div id="validation" class="status"></div>
+        <div id="meter" class="meter"></div>
+    </section>
+
+    <section class="panel">
+        <h2>Kit pieces</h2>
+        <div id="pieces"></div>
+    </section>
+
+    <section id="editorPanel" class="panel hidden">
+        <h2 id="editorTitle">Sample editor</h2>
+        <canvas id="waveform" width="1000" height="150"></canvas>
+        <div class="grid">
+            <label>Name<input id="pieceName"></label>
+            <label>MIDI note<input id="pieceNote" type="number" min="0" max="127"></label>
+            <label>Engine<select id="pieceEngine"><option value="pcm_playback">Sample playback</option><option value="synthesis">Synthesis</option></select></label>
+            <label>Gain<input id="pieceGain" type="number" min="0" max="2" step="0.01"></label>
+            <label>Trim start (seconds)<input id="trimStart" type="number" min="0" step="0.001"></label>
+            <label>Trim end (seconds)<input id="trimEnd" type="number" min="0" step="0.001"></label>
+            <label>Fade in (seconds)<input id="fadeIn" type="number" min="0" step="0.001"></label>
+            <label>Fade out (seconds)<input id="fadeOut" type="number" min="0" step="0.001"></label>
+            <label>Sample source<input id="pieceSource"></label>
+            <label>Sample license<input id="pieceLicense"></label>
+        </div>
+        <div class="actions">
+            <button id="playSample">Audition</button>
+            <label><input id="replaceSample" type="file" accept="audio/wav,audio/*"> Replace sample</label>
+            <button id="removePiece" class="danger">Remove piece</button>
+        </div>
+    </section>
+</main>
+<script type="module">
+import {
+    DEFAULT_MIDI_NOTES, createDefaultKit, decodeAudioFile, formatBytes,
+    normalizeKit, serializeKit, validateKit
+} from "./kit-editor.mjs";
+
+let kit = createDefaultKit();
+let selectedIndex = -1;
+let selectedAudio = null;
+let audioContext = null;
+
+const $ = (id) => document.getElementById(id);
+function context() {
+    if (!audioContext)
+        audioContext = new AudioContext();
+    return audioContext;
+}
+function setStatus(message, bad = false) {
+    $("validation").textContent = message;
+    $("validation").className = `status ${bad ? "bad" : "good"}`;
+}
+function updateMetadata() {
+    kit.name = $("kitName").value;
+    kit.author = $("kitAuthor").value;
+    kit.license = $("kitLicense").value;
+    kit.source = $("kitSource").value;
+    kit.description = $("kitDescription").value;
+}
+function updateMeter() {
+    const result = validateKit(kit);
+    $("meter").textContent = `${result.sampleCount} sample(s), ${formatBytes(result.sampleBytes)} of ${formatBytes(344 * 1024)} estimated sample storage`;
+    setStatus(result.errors.length ? result.errors.join(" ") : (result.warnings.join(" ") || "Kit is ready to export."), result.errors.length > 0);
+}
+function renderWaveform() {
+    const canvas = $("waveform");
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#0b0f12";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!selectedAudio) return;
+    const data = selectedAudio.getChannelData(0);
+    const start = Math.floor(Number($("trimStart").value || 0) * selectedAudio.sampleRate);
+    const end = Math.min(data.length, Math.ceil(Number($("trimEnd").value || selectedAudio.duration) * selectedAudio.sampleRate));
+    const span = Math.max(1, end - start);
+    ctx.strokeStyle = "#f3b54a";
+    ctx.beginPath();
+    for (let x = 0; x < canvas.width; x++) {
+        const offset = start + Math.floor((x / canvas.width) * span);
+        const sample = data[offset] || 0;
+        const y = (0.5 - sample * 0.45) * canvas.height;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+}
+function renderPieces() {
+    const container = $("pieces");
+    container.innerHTML = "";
+    kit.pieces.forEach((piece, index) => {
+        const item = document.createElement("div");
+        item.className = `piece ${index === selectedIndex ? "selected" : ""}`;
+        const sample = piece.sample_data ? "sample" : "synthesis";
+        item.innerHTML = `<strong>${index + 1}. ${piece.name}</strong><br><small>MIDI ${piece.midi_note} · ${sample}${piece.duration ? ` · ${piece.duration.toFixed(2)}s` : ""}</small>`;
+        item.onclick = () => selectPiece(index);
+        container.appendChild(item);
+    });
+    updateMeter();
+}
+async function selectPiece(index) {
+    selectedIndex = index;
+    const piece = kit.pieces[index];
+    $("editorPanel").classList.remove("hidden");
+    $("editorTitle").textContent = `${piece.name} editor`;
+    $("pieceName").value = piece.name;
+    $("pieceNote").value = piece.midi_note;
+    $("pieceEngine").value = piece.engine;
+    $("pieceGain").value = piece.parameters.gain ?? 1;
+    $("trimStart").value = piece.trim_start ?? 0;
+    $("trimEnd").value = piece.trim_end ?? piece.duration ?? 0;
+    $("fadeIn").value = piece.fade_in ?? 0;
+    $("fadeOut").value = piece.fade_out ?? 0;
+    $("pieceSource").value = piece.source ?? "";
+    $("pieceLicense").value = piece.license ?? "";
+    selectedAudio = null;
+    if (piece.sample_data) {
+        try {
+            const response = await fetch(piece.sample_data);
+            selectedAudio = await context().decodeAudioData(await response.arrayBuffer());
+        } catch (error) {
+            setStatus(`Unable to preview ${piece.name}: ${error.message}`, true);
+        }
+    }
+    renderWaveform();
+    renderPieces();
+}
+function updatePiece() {
+    if (selectedIndex < 0) return;
+    const piece = kit.pieces[selectedIndex];
+    piece.name = $("pieceName").value;
+    piece.midi_note = Number($("pieceNote").value);
+    piece.engine = $("pieceEngine").value;
+    piece.parameters.gain = Number($("pieceGain").value);
+    piece.trim_start = Number($("trimStart").value);
+    piece.trim_end = Number($("trimEnd").value);
+    piece.fade_in = Number($("fadeIn").value);
+    piece.fade_out = Number($("fadeOut").value);
+    piece.source = $("pieceSource").value;
+    piece.license = $("pieceLicense").value;
+    renderPieces();
+    renderWaveform();
+}
+async function addFiles(files) {
+    for (const file of files) {
+        if (kit.pieces.length >= 10) {
+            setStatus("A kit can contain at most 10 pieces.", true);
+            break;
+        }
+        try {
+            const decoded = await decodeAudioFile(file, context());
+            const index = kit.pieces.length;
+            kit.pieces.push({
+                id: index,
+                name: file.name.replace(/\.[^.]+$/, ""),
+                midi_note: DEFAULT_MIDI_NOTES[index] || 36 + index,
+                engine: "pcm_playback",
+                sample_data: decoded.dataUrl,
+                sample_rate: decoded.audioBuffer.sampleRate,
+                channels: decoded.audioBuffer.numberOfChannels,
+                duration: decoded.audioBuffer.duration,
+                trim_start: 0,
+                trim_end: decoded.audioBuffer.duration,
+                fade_in: 0,
+                fade_out: 0,
+                parameters: { gain: 1 }
+            });
+        } catch (error) {
+            setStatus(`Unable to load ${file.name}: ${error.message}`, true);
+        }
+    }
+    renderPieces();
+    if (kit.pieces.length) await selectPiece(kit.pieces.length - 1);
+}
+function downloadKit() {
+    updateMetadata();
+    try {
+        const blob = new Blob([serializeKit(kit)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${kit.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "user-kit"}.brkit.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        setStatus(error.message, true);
+    }
+}
+function loadKit(text) {
+    kit = normalizeKit(JSON.parse(text));
+    selectedIndex = -1;
+    selectedAudio = null;
+    $("kitName").value = kit.name;
+    $("kitAuthor").value = kit.author;
+    $("kitLicense").value = kit.license;
+    $("kitSource").value = kit.source;
+    $("kitDescription").value = kit.description;
+    $("editorPanel").classList.add("hidden");
+    renderPieces();
+}
+
+["kitName", "kitAuthor", "kitLicense", "kitSource", "kitDescription"].forEach((id) => {
+    $(id).addEventListener("input", updateMeter);
+});
+["pieceName", "pieceNote", "pieceEngine", "pieceGain", "trimStart", "trimEnd", "fadeIn", "fadeOut", "pieceSource", "pieceLicense"].forEach((id) => {
+    $(id).addEventListener("input", updatePiece);
+});
+$("newKit").onclick = () => { kit = createDefaultKit(); selectedIndex = -1; $("editorPanel").classList.add("hidden"); loadKit(JSON.stringify(kit)); };
+$("sampleInput").onchange = (event) => addFiles(event.target.files);
+$("replaceSample").onchange = async (event) => {
+    if (selectedIndex < 0 || !event.target.files[0]) return;
+    const decoded = await decodeAudioFile(event.target.files[0], context());
+    const piece = kit.pieces[selectedIndex];
+    Object.assign(piece, {
+        sample_data: decoded.dataUrl,
+        sample_rate: decoded.audioBuffer.sampleRate,
+        channels: decoded.audioBuffer.numberOfChannels,
+        duration: decoded.audioBuffer.duration,
+        trim_start: 0,
+        trim_end: decoded.audioBuffer.duration
+    });
+    selectedAudio = decoded.audioBuffer;
+    renderPieces();
+    renderWaveform();
+};
+$("kitInput").onchange = async (event) => loadKit(await event.target.files[0].text());
+$("exportKit").onclick = downloadKit;
+$("removePiece").onclick = () => {
+    if (selectedIndex < 0) return;
+    kit.pieces.splice(selectedIndex, 1);
+    selectedIndex = -1;
+    $("editorPanel").classList.add("hidden");
+    renderPieces();
+};
+$("playSample").onclick = () => {
+    if (!selectedAudio) {
+        setStatus("Load or replace a sample to audition it.", true);
+        return;
+    }
+    const source = context().createBufferSource();
+    const gain = context().createGain();
+    const start = Number($("trimStart").value || 0);
+    const end = Number($("trimEnd").value || selectedAudio.duration);
+    gain.gain.value = Number($("pieceGain").value || 1);
+    source.buffer = selectedAudio;
+    source.connect(gain).connect(context().destination);
+    source.start(0, start, Math.max(0, end - start));
+};
+renderPieces();
+</script>
+</body>
+</html>

@@ -61,6 +61,16 @@ target_link_libraries(test_sequencer m)
 
 add_test(NAME sequencer_tests COMMAND test_sequencer)
 
+add_executable(test_euclidean_bjorklund test_euclidean_bjorklund.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/row_sequencer.c
+)
+
+target_include_directories(test_euclidean_bjorklund PRIVATE
+    ${CMAKE_SOURCE_DIR}/core/sequencer
+)
+
+add_test(NAME euclidean_bjorklund_tests COMMAND test_euclidean_bjorklund)
+
 # PCM Player tests
 add_executable(test_pcm_player test_pcm_player.c
     ${CMAKE_SOURCE_DIR}/core/engines/pcm_player.c
@@ -116,6 +126,16 @@ target_include_directories(test_drum_synth PRIVATE
 target_link_libraries(test_drum_synth m)
 
 add_test(NAME drum_synth_tests COMMAND test_drum_synth)
+
+add_executable(test_kit_processing test_kit_processing.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/kit_processing.c
+)
+
+target_include_directories(test_kit_processing PRIVATE
+    ${CMAKE_SOURCE_DIR}/core/dsp
+)
+
+add_test(NAME kit_processing_tests COMMAND test_kit_processing)
 
 # Mixer and Effects tests
 add_executable(test_mixer_effects test_mixer_effects.c

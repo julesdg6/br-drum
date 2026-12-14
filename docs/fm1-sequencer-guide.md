@@ -173,14 +173,14 @@ All modes share a common clock:
 
 ```
 BPM: 120 (default)
-Step rate: 120 BPM × 8 steps/beat = 960 steps/min = 16 steps/sec
+Step rate: 120 BPM × 4 steps/beat = 480 steps/min = 8 steps/sec
 
-Time:  0ms    62.5ms   125ms   187.5ms  250ms ...
+Time:  0ms    125ms    250ms   375ms    500ms ...
        │      │        │       │        │
 Step:  0 ──── 1 ────── 2 ───── 3 ────── 4 ...
        
-Each step = 62.5ms at 120 BPM
-Pattern length = 32 steps = 2 seconds
+Each step = 125ms at 120 BPM
+Pattern length = 32 steps = 4 seconds
 ```
 
 ## Example Configurations
