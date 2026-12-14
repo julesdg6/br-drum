@@ -100,6 +100,8 @@ int32_t debug_env_value_log[50] = {0};
 /* Include implementations directly (build system only compiles one .c file) */
 #include "grids.c"
 #include "row_sequencer.c"
+#include "kit_processing.h"
+#include "kit_processing.c"
 #include "ui_common.c"
 #include "ui_kit_select.c"
 #include "ui_drum_editor.c"
@@ -113,6 +115,8 @@ int32_t debug_env_value_log[50] = {0};
 
 /* Current kit selection (0 = ACOUSTIC, uses samples; others use synthesis) */
 uint8_t current_kit = 1;  /* Start with SYNTHESIS kit for proper drum sounds */
+uint8_t current_kit_processing_style = BR_DRUM_KIT_STYLE_STUDIO;
+br_drum_kit_processing_state_t kit_processing_state[2];
 uint8_t current_pattern_slot = 0;  /* Current pattern save/load slot (Task 6 dashboard) */
 
 #define KIT_ACOUSTIC 0
@@ -957,6 +961,18 @@ apply_velocity:
         debug_block_count++;
     }
     
+    {
+        const br_drum_kit_processing_config_t *processing =
+            br_drum_kit_processing_preset(
+                (br_drum_kit_style_t)current_kit_processing_style);
+        for (i = 0; i < n; i++) {
+            out[2u * i] = br_drum_kit_processing_apply(
+                &kit_processing_state[0], processing, out[2u * i]);
+            out[2u * i + 1u] = br_drum_kit_processing_apply(
+                &kit_processing_state[1], processing, out[2u * i + 1u]);
+        }
+    }
+
     /* DC blocker on final mixed output (Issue #121) */
     /* Apply after all voices have been rendered and mixed into out[] */
     for (i = 0; i < n; i++) {
@@ -1283,6 +1299,7 @@ static void app_main(void)
     
     /* Initialize UI pages */
     kit_select_init(&kit_select_state);
+    kit_select_set_kit(&kit_select_state, current_kit);
     drum_editor_init(&drum_editor_state);
     sequencer_init(&sequencer_state);
     sequencer_sync_row_sequencer(&sequencer_state, &row_seq);

@@ -2,6 +2,7 @@
 /* BR-DRUM FM-1 Kit Selection UI Page Implementation */
 
 #include "ui_kit_select.h"
+#include "kit_processing.h"
 #include "ui_common.h"
 #include "ui_theme.h"
 
@@ -61,9 +62,14 @@ void kit_select_set_kit(kit_select_state_t* state, uint8_t kit)
 {
     extern uint8_t current_kit;
     extern uint8_t current_kit_style;
+    extern uint8_t current_kit_processing_style;
+    extern br_drum_kit_processing_state_t kit_processing_state[2];
 
     state->current_kit = kit;
     current_kit = kit;
+    current_kit_processing_style = kit % BR_DRUM_KIT_STYLE_COUNT;
+    br_drum_kit_processing_init(&kit_processing_state[0]);
+    br_drum_kit_processing_init(&kit_processing_state[1]);
     switch (kit) {
         case 5: current_kit_style = 1; break;  /* KIT_STYLE_808 */
         case 6: current_kit_style = 2; break;  /* KIT_STYLE_909 */
@@ -99,7 +105,11 @@ void kit_select_handle_input(kit_select_state_t* state, uint32_t btn_edges, int8
 
 void kit_select_draw(const kit_select_state_t* state)
 {
+    extern uint8_t current_kit_processing_style;
     char buf[64];
+    const br_drum_kit_processing_config_t *processing =
+        br_drum_kit_processing_preset(
+            (br_drum_kit_style_t)current_kit_processing_style);
     int len = 0;
     
     /* Clear screen */
@@ -117,6 +127,8 @@ void kit_select_draw(const kit_select_state_t* state)
     buf[len++] = '4'; buf[len++] = '0';
     buf[len] = 0;
     draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_DIM, 1);
+    draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 18, 240 - (2 * UI_MARGIN_X),
+                  &FONT_S, processing->style_name, C_AMB, 1);
     
     /* Draw kit grid using visible rows limit to fit on screen */
     int grid_x = UI_MARGIN_X;
