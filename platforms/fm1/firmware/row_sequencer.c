@@ -40,7 +40,7 @@ void row_seq_init(row_sequencer_t* seq, grids_pattern_generator_t* grids)
     seq->bpm = 120;
     seq->current_step = 0;
     seq->step_counter = 0;
-    seq->samples_per_step = (44100 * 60) / (seq->bpm * 8);  /* Eighth notes */
+    seq->samples_per_step = (44100 * 60) / (seq->bpm * 4);  /* Sixteenth notes */
     
     /* Initialize each row to GRIDS mode by default */
     for (i = 0; i < 10; i++) {
@@ -121,7 +121,7 @@ void row_seq_set_bpm(row_sequencer_t* seq, int bpm)
 {
     if (bpm >= 40 && bpm <= 300) {
         seq->bpm = bpm;
-        seq->samples_per_step = (44100 * 60) / (bpm * 8);
+        seq->samples_per_step = (44100 * 60) / (bpm * 4);
     }
 }
 
