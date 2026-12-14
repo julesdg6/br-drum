@@ -41,6 +41,11 @@ typedef struct {
     uint32_t prng_state;        /* PRNG state */
 } random_config_t;
 
+/* Grids mode configuration (Issue #189) */
+typedef struct {
+    uint8_t sensitivity;        /* Per-row sensitivity/velocity scaling (0-127) */
+} grids_config_t;
+
 /* Turing machine configuration */
 typedef struct {
     uint8_t pattern[ROW_SEQ_MAX_STEPS];  /* Current Turing pattern */
@@ -57,6 +62,7 @@ typedef struct {
     /* Mode-specific configuration */
     euclidean_config_t euclidean;
     random_config_t random;
+    grids_config_t grids;       /* Issue #189: Grids per-row parameters */
     turing_config_t turing;
     
     /* Current trigger state */

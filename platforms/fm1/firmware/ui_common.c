@@ -20,7 +20,9 @@ static const char* PAGE_NAMES[PAGE_COUNT] = {
     "SEQUENCER",
     "GRIDS",
     "EFFECTS",
-    "SETTINGS"
+    "SETTINGS",
+    "MIXER",
+    "MUTE"
 };
 
 void ui_init(ui_state_t* state)
