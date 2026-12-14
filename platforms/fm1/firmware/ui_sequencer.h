@@ -22,6 +22,9 @@ typedef struct {
     
     /* Playback position (Issue #152) */
     uint8_t current_step;                         /* Current step in pattern (0-15) */
+    
+    /* BPM edit mode (Issue #169) */
+    int bpm_editing;                              /* 0 = normal, 1 = editing BPM with knob3 */
 } sequencer_state_t;
 
 void sequencer_init(sequencer_state_t* state);

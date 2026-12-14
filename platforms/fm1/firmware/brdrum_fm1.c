@@ -1414,8 +1414,14 @@ static void app_main(void)
             if (ui_get_current_page(&ui_state) == PAGE_DRUM_EDITOR) {
                 drum_editor_handle_input(&drum_editor_state, 0, 0, 0, e);
             } else if (ui_get_current_page(&ui_state) == PAGE_SEQUENCER) {
-                /* Sequencer: knob 3 adjusts mode-specific parameter */
-                sequencer_handle_input(&sequencer_state, 0, 0, 0, e);
+                /* Sequencer: knob 3 adjusts BPM (if in edit mode) or mode-specific parameter */
+                if (sequencer_state.bpm_editing) {
+                    /* BPM edit mode: adjust tempo directly (Issue #169) */
+                    int new_bpm = row_seq.bpm + e;
+                    row_seq_set_bpm(&row_seq, new_bpm);  /* row_seq_set_bpm clamps to 40-300 */
+                } else {
+                    sequencer_handle_input(&sequencer_state, 0, 0, 0, e);
+                }
             } else if (ui_get_current_page(&ui_state) == PAGE_FX) {
                 /* FX: knob 3 adjusts parameter value */
                 fx_handle_input(&fx_state, 0, 0, 0, e);

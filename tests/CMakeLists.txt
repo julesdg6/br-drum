@@ -71,6 +71,18 @@ target_include_directories(test_euclidean_bjorklund PRIVATE
 
 add_test(NAME euclidean_bjorklund_tests COMMAND test_euclidean_bjorklund)
 
+# FM-1 BPM Control tests (Issue #169)
+add_executable(test_fm1_bpm_control test_fm1_bpm_control.c
+    ${CMAKE_SOURCE_DIR}/core/sequencer/row_sequencer.c
+)
+
+target_include_directories(test_fm1_bpm_control PRIVATE
+    ${CMAKE_SOURCE_DIR}/core/sequencer
+    ${CMAKE_SOURCE_DIR}/platforms/fm1/firmware
+)
+
+add_test(NAME fm1_bpm_control_tests COMMAND test_fm1_bpm_control)
+
 # PCM Player tests
 add_executable(test_pcm_player test_pcm_player.c
     ${CMAKE_SOURCE_DIR}/core/engines/pcm_player.c

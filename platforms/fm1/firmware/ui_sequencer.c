@@ -79,6 +79,7 @@ void sequencer_init(sequencer_state_t* state)
     state->grids_x_display = 0;
     state->grids_y_display = 0;
     state->current_step = 0;  /* Initialize playback position (Issue #152) */
+    state->bpm_editing = 0;   /* Not in BPM edit mode (Issue #169) */
     
     /* Initialize all rows to GRIDS mode with default parameters */
     for (int i = 0; i < SEQUENCER_NUM_ROWS; i++) {
@@ -121,10 +122,13 @@ void sequencer_sync_row_sequencer(const sequencer_state_t* state,
 void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
                             int8_t knob1_delta, int8_t knob2_delta, int8_t knob3_delta)
 {
-    (void)btn_edges;  /* BTN_SEL and BTN_HOME handled by ui_common */
+    /* BTN_EDIT toggles BPM edit mode (Issue #169) */
+    if (btn_edges & (1u << BTN_EDIT)) {
+        state->bpm_editing = !state->bpm_editing;
+    }
     
-    /* Knob 1 — select row */
-    if (knob1_delta != 0) {
+    /* Knob 1 — select row (disabled when editing BPM) */
+    if (knob1_delta != 0 && !state->bpm_editing) {
         state->current_row += knob1_delta;
         if (state->current_row < 0) state->current_row = SEQUENCER_NUM_ROWS - 1;
         if (state->current_row >= SEQUENCER_NUM_ROWS) state->current_row = 0;
@@ -133,8 +137,8 @@ void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
         state->current_mode = state->row_states[state->current_row].mode;
     }
     
-    /* Knob 2 — cycle through modes */
-    if (knob2_delta != 0) {
+    /* Knob 2 — cycle through modes (disabled when editing BPM) */
+    if (knob2_delta != 0 && !state->bpm_editing) {
         state->current_mode += knob2_delta;
         if (state->current_mode < 0) state->current_mode = ROW_MODE_COUNT - 1;
         if (state->current_mode >= ROW_MODE_COUNT) state->current_mode = 0;
@@ -143,9 +147,14 @@ void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
         state->row_states[state->current_row].mode = state->current_mode;
     }
     
-    /* Knob 3 — adjust mode-specific parameter */
+    /* Knob 3 — adjust BPM (when in BPM edit mode) or mode-specific parameter */
     if (knob3_delta != 0) {
-        row_state_t* row = &state->row_states[state->current_row];
+        if (state->bpm_editing) {
+            /* BPM edit mode: knob3 adjusts tempo (Issue #169) */
+            /* Note: actual BPM change happens in brdrum_fm1.c via row_seq_set_bpm() */
+            /* This is a placeholder to indicate we're in BPM edit mode */
+        } else {
+            row_state_t* row = &state->row_states[state->current_row];
         
         switch (row->mode) {
         case ROW_MODE_RANDOM:
@@ -184,6 +193,7 @@ void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
         case ROW_MODE_COUNT:
             break;
         }
+        }  /* end else (not bpm_editing) */
     }
 }
 
