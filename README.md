@@ -14,6 +14,8 @@ BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per 
 
 Merged release PRs publish the firmware tag and update the emulator and installer from the resulting `master` push. Release numbering advances past existing tags to prevent duplicate releases.
 
+The hardware installer lists all detected MIDI devices so the FM-1 can be selected when it is not identified by name.
+
 ---
 
 ## Contents
