@@ -30,6 +30,7 @@ typedef enum {
 /* Euclidean rhythm configuration */
 typedef struct {
     uint8_t pulses;             /* Number of pulses (0 to steps) */
+    uint8_t rotation;           /* Cyclic rotation (0 to steps - 1) */
     uint8_t step;               /* Current step counter */
     uint8_t pattern[ROW_SEQ_MAX_STEPS];  /* Generated Euclidean pattern */
 } euclidean_config_t;
@@ -121,6 +122,15 @@ void row_seq_set_enabled(row_sequencer_t* seq, uint8_t row, uint8_t enabled);
  * @param pulses Number of pulses (1-32)
  */
 void row_seq_set_euclidean(row_sequencer_t* seq, uint8_t row, uint8_t pulses);
+
+/**
+ * Rotate a Euclidean rhythm without changing its pulse spacing.
+ *
+ * @param seq Pointer to sequencer state
+ * @param row Row index (0-15)
+ * @param rotation Number of steps to rotate forward (0-31)
+ */
+void row_seq_set_euclidean_rotation(row_sequencer_t* seq, uint8_t row, uint8_t rotation);
 
 /**
  * Configure random probability for a row
