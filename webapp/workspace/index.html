@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BR-DRUM Workspace</title>
+    <link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Navigation Bar -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <h1>BR-DRUM</h1>
+                <span class="version">v0.2.15</span>
+            </div>
+            <div class="nav-tabs">
+                <button class="tab-btn active" data-tab="emulator">Emulator</button>
+                <button class="tab-btn" data-tab="kit-editor">Kit Editor</button>
+                <button class="tab-btn" data-tab="break-chopper">Break Chopper</button>
+                <button class="tab-btn" data-tab="sequence-editor">Sequence Editor</button>
+                <button class="tab-btn" data-tab="installer">Installer</button>
+            </div>
+            <div class="nav-status">
+                <span id="transport-status">STOPPED</span>
+                <span id="bpm-display">120 BPM</span>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="content-area">
+            <!-- Emulator Tab -->
+            <div class="tab-content active" id="emulator-tab">
+                <iframe src="../emulator/index.html" title="Firmware Emulator"></iframe>
+            </div>
+
+            <!-- Kit Editor Tab -->
+            <div class="tab-content" id="kit-editor-tab">
+                <iframe src="../kit-editor/index.html" title="Kit Editor"></iframe>
+            </div>
+
+            <!-- Break Chopper Tab -->
+            <div class="tab-content" id="break-chopper-tab">
+                <iframe src="../break-chopper/index.html" title="Break Chopper"></iframe>
+            </div>
+
+            <!-- Sequence Editor Tab -->
+            <div class="tab-content" id="sequence-editor-tab">
+                <iframe src="../sequence-editor/index.html" title="Sequence Editor"></iframe>
+            </div>
+
+            <!-- Installer Tab -->
+            <div class="tab-content" id="installer-tab">
+                <iframe src="../installer/index.html" title="Firmware Installer"></iframe>
+            </div>
+        </main>
+
+        <!-- Footer / Transport Controls -->
+        <footer class="footer-bar">
+            <div class="transport-controls">
+                <button id="play-btn" class="transport-btn">▶ Play</button>
+                <button id="stop-btn" class="transport-btn">■ Stop</button>
+                <span class="pattern-indicator">Pattern: <span id="current-pattern">1</span></span>
+            </div>
+            <div class="shared-state-info">
+                <span>Shared state: <span id="state-sync-status">Synced</span></span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="workspace.js"></script>
+</body>
+</html>
