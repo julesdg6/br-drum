@@ -241,16 +241,16 @@ Default Tempo: 120 BPM
 
 Step Rate Calculation:
 - 120 beats per minute
-- 8 steps per beat (eighth notes)
-- 960 steps per minute
-- 16 steps per second
+- 4 steps per beat (sixteenth notes)
+- 480 steps per minute
+- 8 steps per second
 
 Timing Diagram:
-Time (ms):  0     62.5   125    187.5  250    312.5  ...
-            │      │      │       │      │       │
+Time (ms):  0     125    250    375     500    625    ...
+            │      │      │      │       │      │
 Step:       0 ──── 1 ──── 2 ───── 3 ──── 4 ───── 5 ...
 
-Pattern Length: 32 steps = 2 seconds at 120 BPM
+Pattern Length: 32 steps = 4 seconds at 120 BPM
 
 Each step generates trigger/accent flags for all 10 rows simultaneously.
 ```
