@@ -70,7 +70,8 @@ GitHub Pages deployments cancel older in-progress deployments so the newest inst
 ## Screenshots
 
 ![Performance Page](docs/screenshots/fm1-ui/brdrum_test-800.png)
-*Performance page — STUDIO theme with MONO greyscale palette (ORBIT-inspired)*
+*Performance page — STUDIO theme with MONO greyscale palette (ORBIT-inspired)*  
+*Boot splash — BR-DRUM v0.2.18*
 
 ![Kit Selection](docs/screenshots/fm1-ui/brdrum_test-1800.png)
 *Kit selection — 8 implemented kits with encoder scrolling*
