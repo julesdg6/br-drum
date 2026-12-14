@@ -83,6 +83,7 @@ BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per 
 - **10 drums per kit**: Kick, snare, hi-hats, toms, rimshot, cowbell, clap, and more
 - **Synthesis engines**: Analog percussion, FM, physical models, noise, sample playback
 - **Parameter locks**: Hold a step: PRESETS gives one sound parameter another value for that step only
+- **User kit editor**: Create sample and hybrid kits in the [browser editor](webapp/kit-editor/index.html), with WAV loading and `.brkit.json` import/export
 
 ### Sequencing
 
