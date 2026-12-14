@@ -371,9 +371,9 @@
             try {
                 updateStatus('info', 'Scanning for MIDI devices...');
                 
-                midiAccess = await navigator.requestMIDIAccess();
+                midiAccess = await navigator.requestMIDIAccess({ sysex: true });
                 selectedPort = null;
-                availablePorts = Array.from(midiAccess.inputs.values());
+                availablePorts = Array.from(midiAccess.outputs.values());
                 const deviceSelection = document.getElementById('deviceSelection');
                 const deviceSelect = document.getElementById('midiDeviceSelect');
                 deviceSelect.innerHTML = '<option value="">Select a MIDI device</option>';
@@ -387,7 +387,7 @@
                 
                 if (availablePorts.length === 0) {
                     deviceSelection.style.display = 'none';
-                    updateStatus('warning', 'No MIDI devices found. Make sure your FM-1 is connected and powered on.');
+                    updateStatus('warning', 'No MIDI output devices found. Make sure your FM-1 is connected and powered on.');
                 } else {
                     deviceSelection.style.display = 'block';
                     const fm1Index = availablePorts.findIndex(input => {
@@ -419,7 +419,7 @@
         
         // Start firmware installation
         async function startInstallation() {
-            if (!selectedPort || !firmwareData) {
+            if (!selectedPort || typeof selectedPort.send !== 'function' || !firmwareData) {
                 updateStatus('error', 'Please select a device and firmware file first');
                 return;
             }
