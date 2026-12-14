@@ -170,6 +170,10 @@ void test_sample_reference(void) {
  */
 void test_kit_serialize_json(void) {
     br_drum_kit_t* kit = br_drum_kit_create("Serialized Kit", "For testing JSON output");
+    kit->crush_bits = 8;
+    kit->crush_snh = 32;
+    kit->drive = 64;
+    strcpy(kit->style_name, "DUSTY");
     
     // Add an instrument
     br_drum_instrument_def_t inst;
@@ -190,6 +194,8 @@ void test_kit_serialize_json(void) {
     // Verify JSON structure
     ASSERT(strstr(json, "\"format_version\": 1") != NULL, "Should have format version");
     ASSERT(strstr(json, "\"name\": \"Serialized Kit\"") != NULL, "Should have kit name");
+    ASSERT(strstr(json, "\"crush_bits\": 8") != NULL, "Should serialize crush bits");
+    ASSERT(strstr(json, "\"style_name\": \"DUSTY\"") != NULL, "Should serialize style name");
     ASSERT(strstr(json, "\"test_kick\"") != NULL, "Should contain instrument ID");
     
     free(json);
@@ -204,6 +210,12 @@ void test_kit_deserialize_json(void) {
         "  \"format_version\": 1,\n"
         "  \"name\": \"Deserialized Kit\",\n"
         "  \"description\": \"Loaded from JSON\",\n"
+        "  \"processing\": {\n"
+        "    \"crush_bits\": 8,\n"
+        "    \"crush_snh\": 32,\n"
+        "    \"drive\": 64,\n"
+        "    \"style_name\": \"DUSTY\"\n"
+        "  },\n"
         "  \"instruments\": [\n"
         "    {\n"
         "      \"id\": \"loaded_kick\",\n"
@@ -221,6 +233,10 @@ void test_kit_deserialize_json(void) {
     
     ASSERT(kit != NULL, "Deserialization should succeed");
     ASSERT_STR_EQ(kit->name, "Deserialized Kit", "Name mismatch");
+    ASSERT_EQ(kit->crush_bits, 8, "Crush bits mismatch");
+    ASSERT_EQ(kit->crush_snh, 32, "Crush sample-and-hold mismatch");
+    ASSERT_EQ(kit->drive, 64, "Drive mismatch");
+    ASSERT_STR_EQ(kit->style_name, "DUSTY", "Style name mismatch");
     ASSERT_EQ(kit->num_instruments, 1, "Should have one instrument");
     
     const br_drum_instrument_def_t* inst = br_drum_kit_find_instrument(kit, "loaded_kick");
@@ -262,6 +278,23 @@ void test_binary_representation(void) {
     // Verify magic number and version
     uint32_t magic = *(uint32_t*)buffer;
     ASSERT_EQ(magic, BR_DRUM_KIT_BINARY_MAGIC, "Magic number mismatch");
+
+    kit->crush_bits = 8;
+    kit->crush_snh = 24;
+    kit->drive = 48;
+    strcpy(kit->style_name, "DUSTY");
+    binary_size = br_drum_kit_get_binary_size(kit);
+    buffer = (uint8_t*)realloc(buffer, binary_size);
+    result = br_drum_kit_serialize_binary(kit, buffer, binary_size);
+    ASSERT_EQ(result, 0, "Binary serialization with processing should succeed");
+
+    br_drum_kit_t* restored = br_drum_kit_deserialize_binary(buffer, binary_size);
+    ASSERT(restored != NULL, "Binary deserialization should succeed");
+    ASSERT_EQ(restored->crush_bits, 8, "Binary crush bits mismatch");
+    ASSERT_EQ(restored->crush_snh, 24, "Binary crush sample-and-hold mismatch");
+    ASSERT_EQ(restored->drive, 48, "Binary drive mismatch");
+    ASSERT_STR_EQ(restored->style_name, "DUSTY", "Binary style name mismatch");
+    br_drum_kit_destroy(restored);
     
     free(buffer);
     br_drum_kit_destroy(kit);

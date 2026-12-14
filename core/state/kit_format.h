@@ -22,6 +22,7 @@
 #define BR_DRUM_KIT_INSTRUMENT_NAME_MAX_LEN 64
 #define BR_DRUM_KIT_SAMPLE_ID_MAX_LEN 64
 #define BR_DRUM_KIT_SAMPLE_PATH_MAX_LEN 256
+#define BR_DRUM_KIT_STYLE_NAME_MAX_LEN 16
 #define BR_DRUM_KIT_MAX_INSTRUMENTS 32
 #define BR_DRUM_KIT_MAX_SAMPLES 64
 #define BR_DRUM_KIT_MAX_PARAMS_PER_INST 16
@@ -97,6 +98,12 @@ typedef struct {
     int version_major;                                     ///< Format version major
     int version_minor;                                     ///< Format version minor
     br_drum_kit_type_t kit_type;                          ///< Factory or user kit
+
+    // Kit-level character processing
+    uint8_t crush_bits;                                   ///< Effective bit depth (4-16)
+    uint8_t crush_snh;                                    ///< Sample-and-hold amount (0-127)
+    uint8_t drive;                                        ///< Saturation amount (0-127)
+    char style_name[BR_DRUM_KIT_STYLE_NAME_MAX_LEN];      ///< Style preset name
     
     // Instruments
     int num_instruments;                                   ///< Number of instruments

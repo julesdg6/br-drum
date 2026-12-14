@@ -21,8 +21,12 @@ static br_drum_kit_t* kit_create_internal(const char* name, const char* descript
     strncpy(kit->name, name ? name : "", BR_DRUM_KIT_NAME_MAX_LEN - 1);
     strncpy(kit->description, description ? description : "", BR_DRUM_KIT_DESC_MAX_LEN - 1);
     kit->version_major = BR_DRUM_KIT_FORMAT_VERSION;
-    kit->version_minor = 0;
+    kit->version_minor = 1;
     kit->kit_type = type;
+    kit->crush_bits = 16;
+    kit->crush_snh = 0;
+    kit->drive = 0;
+    strncpy(kit->style_name, "STUDIO", BR_DRUM_KIT_STYLE_NAME_MAX_LEN - 1);
     kit->num_instruments = 0;
     kit->num_samples = 0;
     
@@ -181,6 +185,18 @@ char* br_drum_kit_serialize_json(const br_drum_kit_t* kit) {
         kit->description,
         kit->kit_type == BR_DRUM_KIT_FACTORY ? "factory" : "user"
     );
+    offset += snprintf(buffer + offset, buffer_size - offset,
+        "  \"processing\": {\n"
+        "    \"crush_bits\": %u,\n"
+        "    \"crush_snh\": %u,\n"
+        "    \"drive\": %u,\n"
+        "    \"style_name\": \"%s\"\n"
+        "  },\n",
+        kit->crush_bits,
+        kit->crush_snh,
+        kit->drive,
+        kit->style_name
+    );
     
     // Serialize instruments
     offset += snprintf(buffer + offset, buffer_size - offset,
@@ -296,6 +312,42 @@ br_drum_kit_t* br_drum_kit_deserialize_json(const char* json) {
     if (!kit) {
         return NULL;
     }
+    {
+        const char *processing = strstr(json, "\"processing\":");
+        if (processing) {
+            unsigned int value;
+            char style[BR_DRUM_KIT_STYLE_NAME_MAX_LEN];
+            const char *field;
+            if ((field = strstr(processing, "\"crush_bits\"")) != NULL &&
+                (field = strchr(field, ':')) != NULL) {
+                value = (unsigned int)strtoul(field + 1, NULL, 10);
+                kit->crush_bits = value > 16 ? 16 : (uint8_t)value;
+            }
+            if ((field = strstr(processing, "\"crush_snh\"")) != NULL &&
+                (field = strchr(field, ':')) != NULL) {
+                value = (unsigned int)strtoul(field + 1, NULL, 10);
+                kit->crush_snh = value > 127 ? 127 : (uint8_t)value;
+            }
+            if ((field = strstr(processing, "\"drive\"")) != NULL &&
+                (field = strchr(field, ':')) != NULL) {
+                value = (unsigned int)strtoul(field + 1, NULL, 10);
+                kit->drive = value > 127 ? 127 : (uint8_t)value;
+            }
+            if ((field = strstr(processing, "\"style_name\"")) != NULL &&
+                (field = strchr(field, ':')) != NULL &&
+                (field = strchr(field, '"')) != NULL) {
+                field++;
+                const char *end = strchr(field, '"');
+                if (end && end - field < BR_DRUM_KIT_STYLE_NAME_MAX_LEN) {
+                    memcpy(style, field, (size_t)(end - field));
+                    style[end - field] = '\0';
+                    strncpy(kit->style_name, style,
+                            BR_DRUM_KIT_STYLE_NAME_MAX_LEN - 1);
+                    kit->style_name[BR_DRUM_KIT_STYLE_NAME_MAX_LEN - 1] = '\0';
+                }
+            }
+        }
+    }
     
     // Parse instruments (simplified - just extract first one for demo)
     const char* inst_start = strstr(json, "\"instruments\":");
@@ -368,6 +420,9 @@ size_t br_drum_kit_get_binary_size(const br_drum_kit_t* kit) {
         size += 4; // checksum (uint32)
         size += BR_DRUM_KIT_SAMPLE_PATH_MAX_LEN;
     }
+
+    size += 3;
+    size += BR_DRUM_KIT_STYLE_NAME_MAX_LEN;
     
     return size;
 }
@@ -460,6 +515,12 @@ int br_drum_kit_serialize_binary(const br_drum_kit_t* kit, uint8_t* buffer, size
         memcpy(buffer + offset, samp->file_path, BR_DRUM_KIT_SAMPLE_PATH_MAX_LEN);
         offset += BR_DRUM_KIT_SAMPLE_PATH_MAX_LEN;
     }
+
+    buffer[offset++] = kit->crush_bits;
+    buffer[offset++] = kit->crush_snh;
+    buffer[offset++] = kit->drive;
+    memcpy(buffer + offset, kit->style_name, BR_DRUM_KIT_STYLE_NAME_MAX_LEN);
+    offset += BR_DRUM_KIT_STYLE_NAME_MAX_LEN;
     
     return BR_DRUM_SUCCESS;
 }
@@ -506,6 +567,7 @@ br_drum_kit_t* br_drum_kit_deserialize_binary(const uint8_t* buffer, size_t buff
     if (!kit) {
         return NULL;
     }
+    kit->version_minor = (uint8_t)(version & 0xffu);
     
     // Read instruments (simplified - just read first one for demo)
     if (num_inst > 0 && offset < buffer_size) {
@@ -526,6 +588,19 @@ br_drum_kit_t* br_drum_kit_deserialize_binary(const uint8_t* buffer, size_t buff
         inst.midi_note = (int)midi_note;
         
         br_drum_kit_add_instrument(kit, &inst, NULL, 0);
+    }
+
+    if (kit->version_minor >= 1 &&
+        buffer_size >= 3 + BR_DRUM_KIT_STYLE_NAME_MAX_LEN) {
+        size_t processing_offset =
+            buffer_size - 3 - BR_DRUM_KIT_STYLE_NAME_MAX_LEN;
+        kit->crush_bits = buffer[processing_offset] > 16
+            ? 16 : buffer[processing_offset];
+        kit->crush_snh = buffer[processing_offset + 1];
+        kit->drive = buffer[processing_offset + 2];
+        memcpy(kit->style_name, buffer + processing_offset + 3,
+               BR_DRUM_KIT_STYLE_NAME_MAX_LEN);
+        kit->style_name[BR_DRUM_KIT_STYLE_NAME_MAX_LEN - 1] = '\0';
     }
     
     return kit;

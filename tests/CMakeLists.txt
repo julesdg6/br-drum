@@ -117,6 +117,16 @@ target_link_libraries(test_drum_synth m)
 
 add_test(NAME drum_synth_tests COMMAND test_drum_synth)
 
+add_executable(test_kit_processing test_kit_processing.c
+    ${CMAKE_SOURCE_DIR}/core/dsp/kit_processing.c
+)
+
+target_include_directories(test_kit_processing PRIVATE
+    ${CMAKE_SOURCE_DIR}/core/dsp
+)
+
+add_test(NAME kit_processing_tests COMMAND test_kit_processing)
+
 # Mixer and Effects tests
 add_executable(test_mixer_effects test_mixer_effects.c
     ${CMAKE_SOURCE_DIR}/core/mixer/mixer.c
