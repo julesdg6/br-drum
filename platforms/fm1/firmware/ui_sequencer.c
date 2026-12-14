@@ -86,6 +86,7 @@ void sequencer_init(sequencer_state_t* state)
         state->row_states[i].mode = ROW_MODE_GRIDS;
         state->row_states[i].random.probability = 64;
         state->row_states[i].euclidean.pulses = 4;
+        state->row_states[i].grids.sensitivity = 64;  /* Issue #189: Default Grids sensitivity */
         /* Grids mode uses shared grids generator, no per-row XY */
         state->row_states[i].turing.seed_length = 8;
         state->row_states[i].turing.mutation_rate = 32;
@@ -170,7 +171,13 @@ void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
             break;
             
         case ROW_MODE_GRIDS:
-            /* Grids mode uses shared generator, no per-row parameters */
+            /* Issue #189: Knob 3 adjusts per-row Grids sensitivity */
+            {
+                int new_val = (int)row->grids.sensitivity + knob3_delta;
+                if (new_val < 0) new_val = 0;
+                if (new_val > 127) new_val = 127;
+                row->grids.sensitivity = (uint8_t)new_val;
+            }
             break;
             
         case ROW_MODE_TURING:
@@ -365,8 +372,20 @@ void sequencer_draw(const sequencer_state_t* state)
         break;
         
     case ROW_MODE_GRIDS:
-        draw_text_box(UI_MARGIN_X, y, 240 - (2 * UI_MARGIN_X), &FONT_S, 
-                      "SHARED XY GENERATOR", C_DIM, 0);
+        /* Issue #189: Display Grids sensitivity value */
+        len = 0;
+        buf[len++] = 'S'; buf[len++] = 'E'; buf[len++] = 'N'; buf[len++] = ':'; buf[len++] = ' ';
+        if (row->grids.sensitivity < 10) {
+            buf[len++] = ' ';
+        } else if (row->grids.sensitivity < 100) {
+            buf[len++] = '0' + (row->grids.sensitivity / 10);
+        } else {
+            buf[len++] = '0' + (row->grids.sensitivity / 100);
+            buf[len++] = '0' + ((row->grids.sensitivity / 10) % 10);
+        }
+        buf[len++] = '0' + (row->grids.sensitivity % 10);
+        buf[len] = 0;
+        draw_text_box(UI_MARGIN_X, y, 240 - (2 * UI_MARGIN_X), &FONT_S, buf, C_GRAY, 0);
         break;
         
     case ROW_MODE_TURING:
