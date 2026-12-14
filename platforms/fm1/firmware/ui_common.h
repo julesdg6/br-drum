@@ -36,6 +36,8 @@ typedef enum {
     PAGE_GRIDS,
     PAGE_FX,
     PAGE_SETTINGS,
+    PAGE_MIXER,           /* Issue #196: Mixer macro controls (tighten/sidechain) */
+    PAGE_MUTE,            /* Issue #196: 16-drum mute view */
     PAGE_COUNT
 } ui_page_t;
 

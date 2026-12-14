@@ -78,6 +78,15 @@ static fx_state_t fx_state;                    /* Effects and sidechain page sta
 #include "ui_settings.h"
 static settings_state_t settings_state;        /* Settings page state */
 
+/* ---- Mixer controls (Issue #196) ---- */
+#include "mixer.h"
+static mixer_state_t mixer_state;              /* Mixer macro controls and mute flags */
+
+/* Long-press detection for EDIT button (Issue #196) */
+#define LONG_PRESS_MS 500                      /* Long press threshold in milliseconds */
+static uint32_t edit_button_press_time = 0;    /* When EDIT was pressed (0 = not pressed) */
+static uint8_t edit_long_press_fired = 0;      /* Whether long press action already fired */
+
 /* DEBUG: Audio diagnostic counters (visible on PERFORMANCE page) */
 uint32_t debug_call_count_ext = 0;
 uint32_t debug_trigger_count_ext = 0;
@@ -102,6 +111,7 @@ int32_t debug_env_value_log[50] = {0};
 #include "row_sequencer.c"
 #include "kit_processing.h"
 #include "kit_processing.c"
+#include "mixer.c"
 #include "ui_common.c"
 #include "ui_kit_select.c"
 #include "ui_drum_editor.c"
@@ -1265,6 +1275,80 @@ static void draw_ui_page(void)
     case PAGE_SETTINGS:
         settings_draw(&settings_state);
         break;
+    
+    case PAGE_MIXER: {
+        /* Mixer macro controls page (Issue #196) */
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("MIXER", 1, 1);
+        
+        char buf[64];
+        int len;
+        
+        /* Tighten control (KNOB1) */
+        draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 20, 100, &FONT_L, "TIGHTEN", C_HI, 1);
+        ui_draw_param_bar(40, "", mixer_state.tighten_amount, 0, 127, 100);
+        len = 0;
+        buf[len++] = 'K'; buf[len++] = 'N'; buf[len++] = 'O'; buf[len++] = 'B';
+        buf[len++] = '1'; buf[len] = 0;
+        draw_text_box(UI_MARGIN_X + 110, 40, 60, &FONT_S, buf, C_GRAY, 0);
+        
+        /* Sidechain control (KNOB2) */
+        draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 80, 100, &FONT_L, "SIDECHAIN", C_HI, 1);
+        ui_draw_param_bar(100, "", mixer_state.sidechain_amount, 0, 127, 100);
+        len = 0;
+        buf[len++] = 'K'; buf[len++] = 'N'; buf[len++] = 'O'; buf[len++] = 'B';
+        buf[len++] = '2'; buf[len] = 0;
+        draw_text_box(UI_MARGIN_X + 110, 100, 60, &FONT_S, buf, C_GRAY, 0);
+        
+        /* Info text */
+        draw_text_box(UI_MARGIN_X, 160, 220, &FONT_S, "EDIT:short=mixer  long=mute", C_DIM, 0);
+        draw_text_box(UI_MARGIN_X, 180, 220, &FONT_S, "HOME:back", C_DIM, 0);
+        
+        ui_draw_footer("KNOB1:TIGHTEN KNOB2:SIDECHAIN");
+        break;
+    }
+    
+    case PAGE_MUTE: {
+        /* 16-drum mute view (Issue #196) */
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui_draw_header("MUTE", 1, 1);
+        
+        /* Draw 4x4 grid of drum mute buttons */
+        int grid_x = 30;
+        int grid_y = UI_HEADER_HEIGHT + 20;
+        int cell_w = 45;
+        int cell_h = 40;
+        int selected = mixer_get_selected_drum(&mixer_state);
+        
+        const char* drum_names[16] = {
+            "KICK", "SNARE", "HH-C", "HH-O",
+            "CLAP", "TOM-L", "TOM-M", "TOM-H",
+            "RIM",  "COWBL", "PERC", "SHAK",
+            "BLOCK","STICK","RIDE", "CHINA"
+        };
+        
+        for (int i = 0; i < 16; i++) {
+            int row = i / 4;
+            int col = i % 4;
+            int x = grid_x + col * cell_w;
+            int y = grid_y + row * cell_h;
+            
+            /* Draw cell background */
+            uint16_t bg_color = (i == selected) ? C_AMB : C_DIM;
+            lcd_fill(x, y, cell_w - 4, cell_h - 4, bg_color);
+            
+            /* Draw mute indicator */
+            uint16_t text_color = mixer_state.drum_mute[i] ? C_BLACK : C_WHITE;
+            draw_text_box(x + 2, y + 5, cell_w - 8, &FONT_S, drum_names[i], text_color, 0);
+            
+            if (mixer_state.drum_mute[i]) {
+                draw_text_box(x + 2, y + 20, cell_w - 8, &FONT_S, "MUTED", C_BLACK, 0);
+            }
+        }
+        
+        ui_draw_footer("KNOB1:SELECT SEL:TOGGLE");
+        break;
+    }
         
     default:
         lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -1306,6 +1390,9 @@ static void app_main(void)
     fx_init(&fx_state);
     settings_init(&settings_state);
     
+    /* Initialize mixer controls (Issue #196) */
+    mixer_init(&mixer_state);
+    
     for (;;) {
         uint32_t keys, down, rel;
         int32_t e;
@@ -1332,8 +1419,52 @@ static void app_main(void)
         /* Buttons */
         uint32_t btn_edges = fm1_input_edges(&rel);
         
-        /* Handle UI navigation */
-        ui_handle_input(&ui_state, btn_edges, &rel);
+        /* ---- EDIT button: short press = mixer page, long press = mute view (Issue #196) ---- */
+        uint8_t edit_pressed = (btn_edges & (1u << BTN_EDIT)) ? 1 : 0;
+        uint8_t edit_released = (rel & (1u << BTN_EDIT)) ? 1 : 0;
+        
+        if (edit_pressed && !edit_long_press_fired) {
+            /* Record press time */
+            edit_button_press_time = fm1_ms;
+            edit_long_press_fired = 0;
+        }
+        
+        /* Check for long press while button is held */
+        if ((fm1_in.buttons & (1u << BTN_EDIT)) && !edit_long_press_fired) {
+            if (fm1_ms - edit_button_press_time >= LONG_PRESS_MS) {
+                /* Long press detected: navigate to mute view */
+                ui_navigate_to(&ui_state, PAGE_MUTE);
+                edit_long_press_fired = 1;
+            }
+        }
+        
+        /* Handle short press on release (if long press didn't fire) */
+        if (edit_released && !edit_long_press_fired) {
+            /* Short press: navigate to mixer page */
+            ui_navigate_to(&ui_state, PAGE_MIXER);
+        }
+        
+        /* Reset long press state when button is fully released */
+        if (edit_released) {
+            edit_button_press_time = 0;
+            edit_long_press_fired = 0;
+        }
+        
+        /* ---- SEL button: toggle mute for selected drum in mute view (Issue #196) ---- */
+        if (btn_edges & (1u << BTN_SEL)) {
+            if (ui_get_current_page(&ui_state) == PAGE_MUTE) {
+                /* In mute view: SEL toggles the selected drum's mute state */
+                int selected = mixer_get_selected_drum(&mixer_state);
+                mixer_toggle_mute(&mixer_state, selected);
+            }
+        }
+        
+        /* Handle UI navigation (other buttons, excluding EDIT and SEL in mute view) */
+        uint32_t nav_edges = btn_edges & ~(1u << BTN_EDIT);
+        if (ui_get_current_page(&ui_state) == PAGE_MUTE) {
+            nav_edges &= ~(1u << BTN_SEL);  /* Don't navigate away when toggling mute */
+        }
+        ui_handle_input(&ui_state, nav_edges, &rel);
         
         /* Octave shift handled by performance page via encoders/buttons.
          * Row selection handled within sequencer page.
@@ -1347,7 +1478,10 @@ static void app_main(void)
         /* Encoders: KNOB1 = X, KNOB2 = Y (Grids XY control) */
         e = fm1_enc_take(ENC_KNOB1);
         if (e != 0) {
-            if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
+            if (ui_get_current_page(&ui_state) == PAGE_MIXER) {
+                /* Mixer page: KNOB1 adjusts tighten macro (Issue #196) */
+                mixer_adjust_tighten(&mixer_state, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
                 int8_t x = grids_gen.x;
                 x += (e > 0) ? 2 : -2;
                 if (x < 0) x = 0;
@@ -1368,6 +1502,10 @@ static void app_main(void)
             } else if (ui_get_current_page(&ui_state) == PAGE_SETTINGS) {
                 /* Settings: knob 1 selects parameter */
                 settings_handle_input(&settings_state, 0, e, 0, 0);
+            } else if (ui_get_current_page(&ui_state) == PAGE_MUTE) {
+                /* Mute view: KNOB1 selects drum (Issue #196) */
+                int current = mixer_get_selected_drum(&mixer_state);
+                mixer_set_selected_drum(&mixer_state, current + (e > 0 ? 1 : -1));
             } else {
                 /* Otherwise, control Grids X position */
                 int8_t x = grids_gen.x;
@@ -1380,7 +1518,10 @@ static void app_main(void)
         
         e = fm1_enc_take(ENC_KNOB2);
         if (e != 0) {
-            if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
+            if (ui_get_current_page(&ui_state) == PAGE_MIXER) {
+                /* Mixer page: KNOB2 adjusts sidechain amount (Issue #196) */
+                mixer_adjust_sidechain(&mixer_state, e);
+            } else if (ui_get_current_page(&ui_state) == PAGE_GRIDS) {
                 int8_t y = grids_gen.y;
                 y += (e > 0) ? 2 : -2;
                 if (y < 0) y = 0;
