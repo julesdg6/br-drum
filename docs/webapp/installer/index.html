@@ -100,6 +100,26 @@
             font-size: 13px;
             color: #666;
         }
+
+        .device-selection {
+            margin: 15px 0 20px;
+        }
+
+        .device-selection label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .device-selection select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            background: white;
+            font-size: 14px;
+        }
         
         button {
             width: 100%;
@@ -194,6 +214,13 @@
         </div>
         
         <button id="scanBtn" onclick="scanMIDIDevices()">🔍 Scan for FM-1 Devices</button>
+
+        <div id="deviceSelection" class="device-selection" style="display: none;">
+            <label for="midiDeviceSelect">MIDI device</label>
+            <select id="midiDeviceSelect" onchange="selectMIDIDevice(this.value)">
+                <option value="">Select a MIDI device</option>
+            </select>
+        </div>
         
         <div style="margin-top: 10px;">
             <button id="installBtn" onclick="startInstallation()" disabled>
@@ -228,6 +255,7 @@
     <script>
         let midiAccess = null;
         let selectedPort = null;
+        let availablePorts = [];
         let firmwareData = null;
         let testMode = false;
         
@@ -284,24 +312,33 @@
                 updateStatus('info', 'Scanning for MIDI devices...');
                 
                 midiAccess = await navigator.requestMIDIAccess();
-                
-                let foundDevices = [];
-                for (let input of midiAccess.inputs.values()) {
-                    foundDevices.push(input.name);
-                    
-                    // Look for FM-1 or JieLi devices
-                    if (input.name.toLowerCase().includes('fm-1') || 
-                        input.name.toLowerCase().includes('fm1') ||
-                        input.name.toLowerCase().includes('jieli')) {
-                        selectedPort = input;
-                        updateStatus('success', `Found FM-1 device: ${input.name}`);
-                    }
-                }
-                
-                if (foundDevices.length === 0) {
+                selectedPort = null;
+                availablePorts = Array.from(midiAccess.inputs.values());
+                const deviceSelection = document.getElementById('deviceSelection');
+                const deviceSelect = document.getElementById('midiDeviceSelect');
+                deviceSelect.innerHTML = '<option value="">Select a MIDI device</option>';
+                availablePorts.forEach((input, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = input.name || `MIDI device ${index + 1}`;
+                    deviceSelect.appendChild(option);
+                });
+
+                if (availablePorts.length === 0) {
+                    deviceSelection.style.display = 'none';
                     updateStatus('warning', 'No MIDI devices found. Make sure your FM-1 is connected and powered on.');
-                } else if (!selectedPort) {
-                    updateStatus('info', `Found ${foundDevices.length} MIDI device(s): ${foundDevices.join(', ')}. Please select the FM-1 specifically.`);
+                } else {
+                    deviceSelection.style.display = 'block';
+                    const fm1Index = availablePorts.findIndex(input => {
+                        const name = (input.name || '').toLowerCase();
+                        return name.includes('fm-1') || name.includes('fm1') || name.includes('jieli');
+                    });
+                    if (fm1Index >= 0) {
+                        deviceSelect.value = String(fm1Index);
+                        selectMIDIDevice(fm1Index);
+                    } else {
+                        updateStatus('warning', `Found ${availablePorts.length} MIDI device(s). Select the FM-1 from the list.`);
+                    }
                 }
                 
                 updateInstallButton();
@@ -309,6 +346,14 @@
             } catch (error) {
                 updateStatus('error', `MIDI access error: ${error.message}`);
             }
+        }
+
+        function selectMIDIDevice(index) {
+            selectedPort = index === '' ? null : availablePorts[Number(index)] || null;
+            if (selectedPort) {
+                updateStatus('success', `Selected MIDI device: ${selectedPort.name}`);
+            }
+            updateInstallButton();
         }
         
         // Start firmware installation
