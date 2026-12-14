@@ -69,22 +69,22 @@ GitHub Pages deployments cancel older in-progress deployments so the newest inst
 
 ## Screenshots
 
-![Boot Screen](docs/screenshots/fm1-ui/ui_tour-100.png)
-*Boot splash — BR-DRUM v0.2.17*
+![Performance Page](docs/screenshots/fm1-ui/brdrum_test-800.png)
+*Performance page — STUDIO theme with MONO greyscale palette (ORBIT-inspired)*
 
-![Kit Selection](docs/screenshots/fm1-ui/ui_tour-1800.png)
-*Kit selection — 40 kits with encoder scrolling*
+![Kit Selection](docs/screenshots/fm1-ui/brdrum_test-1800.png)
+*Kit selection — 8 implemented kits with encoder scrolling*
 
-![Drum Editor](docs/screenshots/fm1-ui/ui_tour-2800.png)
-*Drum editor — 10 drums × 6 parameters (Pitch, Decay, Tone, Level, Pan, Attack)*
+![Drum Editor](docs/screenshots/fm1-ui/brdrum_test-2800.png)
+*Drum editor — per-drum parameter editing (Pitch, Decay, Tone, Level, Pan, Attack)*
 
-![Sequencer Config](docs/screenshots/fm1-ui/ui_tour-3800.png)
+![Sequencer Config](docs/screenshots/fm1-ui/brdrum_test-3800.png)
 *Sequencer config — per-row mode selection (RANDOM, EUCLID, GRIDS, MIDI, TURING)*
 
-![Effects](docs/screenshots/fm1-ui/ui_tour-4800.png)
+![Effects](docs/screenshots/fm1-ui/brdrum_test-4800.png)
 *Effects page — Reverb, Delay, Compressor, Sidechain*
 
-![Settings](docs/screenshots/fm1-ui/ui_tour-5800.png)
+![Settings](docs/screenshots/fm1-ui/brdrum_test-5800.png)
 *Settings — global configuration and calibration*
 
 ---
