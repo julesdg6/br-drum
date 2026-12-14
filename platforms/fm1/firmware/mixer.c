@@ -7,7 +7,14 @@
  */
 
 #include "mixer.h"
-#include <string.h>
+#include <stddef.h>
+
+/* Manual memset replacement for FM-1 toolchain (no <string.h>) */
+static void mixer_memset(uint8_t* dest, uint8_t value, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        dest[i] = value;
+    }
+}
 
 /* Tighten factor lookup table (0-127 -> Q15 envelope scale)
  * Maps tighten amount to envelope duration multiplier.
@@ -71,7 +78,7 @@ void mixer_init(mixer_state_t* state) {
     state->sidechain_amount = 0;
     
     /* Initialize all drums as unmuted */
-    memset(state->drum_mute, 0, sizeof(state->drum_mute));
+    mixer_memset(state->drum_mute, 0, sizeof(state->drum_mute));
     
     /* Initialize UI state */
     state->selected_drum = 0;
