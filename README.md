@@ -16,6 +16,8 @@ Merged release PRs publish the firmware tag and update the emulator and installe
 
 The hardware installer lists all detected MIDI devices so the FM-1 can be selected when it is not identified by name.
 
+Firmware installation uses the selected MIDI output with SysEx access enabled.
+
 ---
 
 ## Contents
