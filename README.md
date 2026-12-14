@@ -12,6 +12,8 @@ BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per 
 
 **Status**: 0.2.7 (Grids editing UI on ARP button, improved drum synthesis for hi-hats/snares/clap, all 12 voices passing spectral validation). 0.2.5 (fixes: no more distortion at the end of notes, 3.5 mm and USB; UNISON no longer stacks its voices in phase; PHYS strings in tune; NZ ARCADE, SAMPLE and GRAIN follow the top keys; a firm press on a layer button opens its pages; on REC READY a knob changes only its own value; the way back to the official firmware with V16). 0.2.1 (hold a note under others: on a POLY track a note you hold keeps sounding while you record over it and on playback, free take included, it goes on through the notes already there when you overdub, and SEQ → NOTES LEN runs on under later notes — a long bass under a melody; a MONO or LEGATO sound says MONO: SET VOICE POLY; no stuck note after a MIDI burst; drums: on a busy beat the kick no longer drops out; a quick button tap no longer flashes its layer page; a sample or slice played again starts with its ATK, no click; the second core: a bad read no longer crashes the FM-1, SLOOP goes on with one core).
 
+Merged release PRs publish the firmware tag and update the emulator and installer from the resulting `master` push.
+
 ---
 
 ## Contents
