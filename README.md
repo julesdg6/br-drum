@@ -18,6 +18,8 @@ The hardware installer lists all detected MIDI devices so the FM-1 can be select
 
 Firmware installation uses the selected MIDI output with SysEx access enabled.
 
+The installer transfers the `.fwsc` package using the FM-1 Felucca OTA protocol.
+
 ---
 
 ## Contents

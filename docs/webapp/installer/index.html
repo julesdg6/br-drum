@@ -206,7 +206,7 @@
         </div>
         
         <div class="file-input-wrapper">
-            <input type="file" id="firmwareFile" accept=".bin,.hex,.fw" />
+            <input type="file" id="firmwareFile" accept=".bin,.hex,.fw,.fwsc" />
             <label for="firmwareFile" class="file-label">
                 📁 Select Firmware File
             </label>
@@ -313,7 +313,12 @@
                 
                 midiAccess = await navigator.requestMIDIAccess({ sysex: true });
                 selectedPort = null;
-                availablePorts = Array.from(midiAccess.outputs.values());
+                const inputs = Array.from(midiAccess.inputs.values());
+                availablePorts = Array.from(midiAccess.outputs.values()).map(output => ({
+                    name: output.name,
+                    output,
+                    input: inputs.find(input => input.name === output.name) || inputs[0] || null
+                })).filter(port => port.input);
                 const deviceSelection = document.getElementById('deviceSelection');
                 const deviceSelect = document.getElementById('midiDeviceSelect');
                 deviceSelect.innerHTML = '<option value="">Select a MIDI device</option>';
@@ -358,7 +363,7 @@
         
         // Start firmware installation
         async function startInstallation() {
-            if (!selectedPort || typeof selectedPort.send !== 'function' || !firmwareData) {
+            if (!selectedPort || !selectedPort.output || !firmwareData) {
                 updateStatus('error', 'Please select a device and firmware file first');
                 return;
             }
@@ -446,5 +451,6 @@
             return new Promise(resolve => setTimeout(resolve, ms));
         }
     </script>
+    <script src="../../../webapp/installer/fm1ota.js"></script>
 </body>
 </html>
