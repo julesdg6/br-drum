@@ -7,6 +7,16 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      prepare_release:
+        description: Create a generated release PR instead of publishing
+        required: false
+        default: false
+        type: boolean
+      version:
+        description: Optional release version, without the v prefix
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -19,8 +29,15 @@ concurrency:
 jobs:
   release:
     if: >-
-      github.event.pull_request.merged == true &&
-      !startsWith(github.event.pull_request.head.ref, 'automation/release-')
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.merged == true &&
+        !startsWith(github.event.pull_request.head.ref, 'automation/release-')
+      ) ||
+      (
+        github.event_name == 'workflow_dispatch' &&
+        inputs.prepare_release == true
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout merged master
@@ -34,10 +51,18 @@ jobs:
         shell: bash
         run: |
           current="$(tr -d '[:space:]' < VERSION)"
-          IFS=. read -r major minor patch <<< "$current"
-          next="${major}.${minor}.$((patch + 1))"
+          requested="${{ inputs.version }}"
+          if [ -n "$requested" ]; then
+            next="$requested"
+          else
+            latest_tag="$(git tag -l 'v*' --sort=-v:refname | head -n 1 | sed 's/^v//')"
+            base="$(printf '%s\n' "$current" "$latest_tag" | sort -V | tail -n 1)"
+            IFS=. read -r major minor patch <<< "$base"
+            next="${major}.${minor}.$((patch + 1))"
+          fi
           echo "version=$next" >> "$GITHUB_OUTPUT"
           echo "tag=v$next" >> "$GITHUB_OUTPUT"
+          echo "release_id=${{ github.event.pull_request.number || github.run_id }}" >> "$GITHUB_OUTPUT"
 
       - name: Update version metadata
         run: tools/update_version.sh "${{ steps.version.outputs.version }}"
@@ -73,7 +98,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "automation/release-${{ github.event.pull_request.number }}"
+          git checkout -b "automation/release-${{ steps.version.outputs.release_id }}"
           git add VERSION README.md \
             platforms/fm1/firmware/brdrum_fm1.c \
             webapp/emulator/index.html webapp/emulator/brdrum.fwsc webapp/emulator/brdrum.bin \
@@ -87,17 +112,14 @@ jobs:
         run: |
           gh pr create \
             --base master \
-            --head "automation/release-${{ github.event.pull_request.number }}" \
+            --head "automation/release-${{ steps.version.outputs.release_id }}" \
             --title "chore: publish firmware release ${{ steps.version.outputs.tag }}" \
-            --body "Automated firmware/version update for merged PR #${{ github.event.pull_request.number }}."
+            --body "Automated firmware/version update for release ${{ steps.version.outputs.tag }}."
 
   publish:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (
-        github.event_name == 'push' &&
-        contains(github.event.head_commit.message, 'chore: publish firmware release')
-      )
+      github.event_name == 'push' &&
+      contains(github.event.head_commit.message, 'chore: publish firmware release')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout released master
