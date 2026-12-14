@@ -19,6 +19,9 @@ typedef struct {
     int grids_editing;                            /* 0 = normal, 1 = editing X, 2 = editing Y */
     uint8_t grids_x_display;                      /* Current X value for display */
     uint8_t grids_y_display;                      /* Current Y value for display */
+    
+    /* Playback position (Issue #152) */
+    uint8_t current_step;                         /* Current step in pattern (0-15) */
 } sequencer_state_t;
 
 void sequencer_init(sequencer_state_t* state);

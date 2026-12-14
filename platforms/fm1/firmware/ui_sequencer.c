@@ -78,6 +78,7 @@ void sequencer_init(sequencer_state_t* state)
     state->grids_editing = 0;
     state->grids_x_display = 0;
     state->grids_y_display = 0;
+    state->current_step = 0;  /* Initialize playback position (Issue #152) */
     
     /* Initialize all rows to GRIDS mode with default parameters */
     for (int i = 0; i < SEQUENCER_NUM_ROWS; i++) {
@@ -111,6 +112,10 @@ void sequencer_sync_row_sequencer(const sequencer_state_t* state,
                                ui_row->turing.mutation_rate);
         }
     }
+    
+    /* Sync playback position for UI display (Issue #152) */
+    sequencer_state_t* mutable_state = (sequencer_state_t*)state;
+    mutable_state->current_step = seq->current_step;
 }
 
 void sequencer_handle_input(sequencer_state_t* state, uint32_t btn_edges,
@@ -276,6 +281,12 @@ void sequencer_draw(const sequencer_state_t* state)
             
             /* Draw step background based on pattern data */
             uint16_t bg_color = pattern[step] ? C_HI : C_DIM;
+            
+            /* Highlight current playback step (Issue #152) */
+            if (step == state->current_step) {
+                bg_color = C_WHITE;  /* Bright white for current step */
+            }
+            
             lcd_fill(step_x, step_y, step_size, UI_STEP_SIZE, bg_color);
         }
     }
