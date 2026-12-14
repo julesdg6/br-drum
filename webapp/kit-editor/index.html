@@ -144,12 +144,16 @@ function renderWaveform() {
 }
 function renderPieces() {
     const container = $("pieces");
-    container.innerHTML = "";
+    container.replaceChildren();
     kit.pieces.forEach((piece, index) => {
         const item = document.createElement("div");
         item.className = `piece ${index === selectedIndex ? "selected" : ""}`;
         const sample = piece.sample_data ? "sample" : "synthesis";
-        item.innerHTML = `<strong>${index + 1}. ${piece.name}</strong><br><small>MIDI ${piece.midi_note} · ${sample}${piece.duration ? ` · ${piece.duration.toFixed(2)}s` : ""}</small>`;
+        const title = document.createElement("strong");
+        title.textContent = `${index + 1}. ${piece.name}`;
+        const details = document.createElement("small");
+        details.textContent = `MIDI ${piece.midi_note} · ${sample}${piece.duration ? ` · ${piece.duration.toFixed(2)}s` : ""}`;
+        item.append(title, document.createElement("br"), details);
         item.onclick = () => selectPiece(index);
         container.appendChild(item);
     });
