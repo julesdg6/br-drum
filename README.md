@@ -20,6 +20,8 @@ Firmware installation uses the selected MIDI output with SysEx access enabled.
 
 The installer transfers the `.fwsc` package using the FM-1 Felucca OTA protocol.
 
+GitHub Pages deployments cancel older in-progress deployments so the newest installer build is published.
+
 ---
 
 ## Contents
