@@ -6,48 +6,19 @@
 #include "ui_common.h"
 #include "ui_theme.h"
 
-/* Drum kit names (from SLOOP firmware reference) */
+/* Drum kit names - only kits with actual implementations */
+#define KIT_SELECT_MAX_KITS 9
+
 static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {
-    "ACOUSTIC",      /* 0 */
-    "DEEP HOUSE",    /* 1 */
-    "TIGHT",         /* 2 */
-    "BRIGHT",        /* 3 */
-    "DUST",          /* 4 */
-    "808",           /* 5 */
-    "909",           /* 6 */
-    "606",           /* 7 */
-    "80S",           /* 8 */
-    "VINTAGE",       /* 9 */
-    "TRAP",          /* 10 */
-    "DRILL",         /* 11 */
-    "BOOMBAP",       /* 12 */
-    "PHONK",         /* 13 */
-    "HOUSE",         /* 14 */
-    "TECHNO",        /* 15 */
-    "MINIMAL",       /* 16 */
-    "ELECTRO",       /* 17 */
-    "DISCO",         /* 18 */
-    "GARAGE",        /* 19 */
-    "JUNGLE",        /* 20 */
-    "DUBSTEP",       /* 21 */
-    "DEMBOW",        /* 22 */
-    "AMAPIANO",      /* 23 */
-    "AFRO",          /* 24 */
-    "LATIN",         /* 25 */
-    "TRIBAL",        /* 26 */
-    "SYNTHWV",       /* 27 */
-    "CHIP",          /* 28 */
-    "ARCADE",        /* 29 */
-    "GLITCH",        /* 30 */
-    "INDUSTR",       /* 31 */
-    "HYPER",         /* 32 */
-    "AMBIENT",       /* 33 */
-    "JAZZ",          /* 34 */
-    "USR1",          /* 35 */
-    "USR2",          /* 36 */
-    "USR3",          /* 37 */
-    "USR4",          /* 38 */
-    "USR3+4"         /* 39 */
+    "ACOUSTIC",      /* 0 - Sample-based acoustic kit */
+    "DEEP HOUSE",    /* 1 - Synthesis (generic for now) */
+    "TIGHT",         /* 2 - Synthesis (generic for now) */
+    "BRIGHT",        /* 3 - Synthesis (generic for now) */
+    "DUST",          /* 4 - Synthesis (generic for now) */
+    "808",           /* 5 - TR-808 style synthesis */
+    "909",           /* 6 - TR-909 style synthesis */
+    "606",           /* 7 - TR-606 style synthesis */
+    "VOLCA",         /* 8 - Korg Volca Drum emulation (Issue #204) */
 };
 
 void kit_select_init(kit_select_state_t* state)
@@ -74,6 +45,7 @@ void kit_select_set_kit(kit_select_state_t* state, uint8_t kit)
         case 5: current_kit_style = 1; break;  /* KIT_STYLE_808 */
         case 6: current_kit_style = 2; break;  /* KIT_STYLE_909 */
         case 7: current_kit_style = 3; break;  /* KIT_STYLE_606 */
+        case 8: current_kit_style = 5; break;  /* KIT_STYLE_VOLCA (Issue #204) */
         default: current_kit_style = 4; break;  /* KIT_STYLE_GENERIC */
     }
 

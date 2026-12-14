@@ -275,6 +275,7 @@ static int32_t square(uint32_t ph)
 #define KIT_STYLE_909    2   /* Roland TR-909 style */
 #define KIT_STYLE_606    3   /* Roland TR-606 style */
 #define KIT_STYLE_GENERIC 4  /* Generic synthesis */
+#define KIT_STYLE_VOLCA  5   /* Korg Volca Drum emulation (Issue #204) */
 
 /* Current kit style (derived from current_kit) */
 uint8_t current_kit_style = KIT_STYLE_808;  /* Non-static so ui_kit_select.c can update it */
@@ -506,6 +507,196 @@ static int32_t synth_cowbell(voice_t* voice, uint8_t velocity) {
     return sample;
 }
 
+/* ---- Korg Volca Drum emulation (Issue #204) ---- */
+/* Volca-style digital wavetable synthesis with metallic/industrial character */
+
+/* Simple wavetable for Volca-style metallic timbres */
+static const int16_t volca_wavetable[32] = {
+    0, 4096, 8192, 12288, 16384, 20480, 24576, 28672,
+    32767, 28672, 24576, 20480, 16384, 12288, 8192, 4096,
+    0, -4096, -8192, -12288, -16384, -20480, -24576, -28672,
+    -32768, -28672, -24576, -20480, -16384, -12288, -8192, -4096
+};
+
+/* Digital quantization for authentic Volca character */
+static inline int32_t volca_quantize(int32_t sample, uint8_t bits) {
+    if (bits >= 16) return sample;
+    int32_t mask = (1 << bits) - 1;
+    return (sample & ~mask) | ((sample >> bits) & mask);
+}
+
+/* Volca-style kick: bright, punchy with digital character */
+static int32_t synth_kick_volca(voice_t* voice, uint8_t velocity) {
+    /* Volca kick: starts at ~80Hz, sweeps down to ~40Hz (faster than 808) */
+    if ((voice->env_phase & 15u) == 0u) {  /* Update more frequently for digital feel */
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 6u, 80u, 40u);
+        voice->sweep_increment = synth_phase_increment(freq);
+    }
+    voice->phase += voice->sweep_increment;
+    
+    /* Wavetable lookup for metallic character */
+    uint32_t wavetable_idx = (voice->phase >> 27) & 31u;  /* Use top 5 bits for index */
+    int32_t sample = volca_wavetable[wavetable_idx];
+    
+    /* Add digital noise component for Volca character */
+    int32_t noise_comp = noise_next() >> 3;  /* Reduced noise for tighter sound */
+    sample = (sample * 3 + noise_comp) >> 2;
+    
+    /* Digital quantization for authentic character */
+    sample = volca_quantize(sample, 12);  /* 12-bit quantization */
+    
+    /* Band-pass filter for punch (centered around 150Hz) */
+    sample = bpf_process(&voice->bpf, sample, 150);
+    
+    return sample;
+}
+
+/* Volca-style snare: bright, metallic with digital snap */
+static int32_t synth_snare_volca(voice_t* voice, uint8_t velocity) {
+    /* Volca snare: higher pitch than 909, more metallic character */
+    uint32_t freq_inc = (240u * 4294967296u) / FS_LOCAL;  /* Higher than 909's 180Hz */
+    voice->phase += freq_inc;
+    
+    /* Wavetable for metallic body */
+    uint32_t wavetable_idx = (voice->phase >> 27) & 31u;
+    int32_t body = volca_wavetable[wavetable_idx];
+    
+    /* Noise component with digital character */
+    int32_t noise_comp = noise_next() >> 2;
+    
+    /* Mix with emphasis on metallic content */
+    int32_t mixed = ((body * 2) + (noise_comp * 3)) >> 2;
+    
+    /* Digital quantization */
+    mixed = volca_quantize(mixed, 10);  /* Slightly more quantization for digital feel */
+    
+    /* Tight bandpass at 400Hz for Volca snap */
+    mixed = bpf_process(&voice->bpf, mixed, 400);
+    
+    return mixed;
+}
+
+/* Volca-style hi-hat: bright, crisp with metallic character */
+static int32_t synth_hat_volca(voice_t* voice, uint8_t velocity, uint8_t closed) {
+    /* Generate noise with digital character */
+    int32_t raw_noise = noise_next();
+    
+    /* Wavetable modulation for metallic timbre */
+    uint32_t mod_phase = (raw_noise >> 16) & 0xFFFF;
+    uint32_t wavetable_idx = (mod_phase >> 11) & 31u;
+    int32_t modulation = volca_wavetable[wavetable_idx] >> 8;
+    
+    /* Mix noise with modulation */
+    int32_t sample = raw_noise + (modulation << 3);
+    
+    /* Digital quantization */
+    sample = volca_quantize(sample, 11);
+    
+    /* High-pass filter for brightness (higher cutoff than other kits) */
+    int32_t filtered = hpf_process(&voice->lpf, sample, closed ? 8000 : 6000);
+    
+    return filtered;
+}
+
+/* Volca-style tom: bright with digital pitch modulation */
+static int32_t synth_tom_volca(voice_t* voice, uint8_t velocity, uint8_t tom_type) {
+    /* Base frequencies - higher than other kits for Volca brightness */
+    uint32_t base_freq;
+    switch (tom_type) {
+        case DRUM_TOM_LOW:  base_freq = 120u; break;   /* Higher than standard 100Hz */
+        case DRUM_TOM_MID:  base_freq = 180u; break;   /* Higher than standard 150Hz */
+        case DRUM_TOM_HIGH: base_freq = 260u; break;   /* Higher than standard 220Hz */
+        default:            base_freq = 180u; break;
+    }
+    
+    /* Pitch drop during decay: start at base_freq, drop to 60% over 150ms (faster than others) */
+    if ((voice->env_phase & 15u) == 0u) {
+        uint32_t freq = synth_sweep_frequency(voice->env_phase, FS_LOCAL / 7u,
+                                              base_freq, base_freq * 60u / 100u);
+        voice->sweep_increment = synth_phase_increment(freq);
+    }
+    voice->phase += voice->sweep_increment;
+    
+    /* Wavetable for metallic character */
+    uint32_t wavetable_idx = (voice->phase >> 27) & 31u;
+    int32_t sample = volca_wavetable[wavetable_idx];
+    
+    /* Digital quantization */
+    sample = volca_quantize(sample, 12);
+    
+    return sample;
+}
+
+/* Volca-style clap: bright, digital with metallic character */
+static int32_t synth_clap_volca(voice_t* voice, uint8_t velocity) {
+    /* Clap: Band-limited noise with digital modulation */
+    int32_t noise_comp = noise_next();
+    
+    /* Add wavetable modulation for metallic character */
+    uint32_t mod_phase = (noise_comp >> 16) & 0xFFFF;
+    uint32_t wavetable_idx = (mod_phase >> 11) & 31u;
+    int32_t modulation = volca_wavetable[wavetable_idx] >> 6;
+    
+    /* Mix noise with modulation */
+    int32_t sample = noise_comp + (modulation << 2);
+    
+    /* Digital quantization */
+    sample = volca_quantize(sample, 10);
+    
+    /* High-pass filter for brightness */
+    sample = hpf_process(&voice->lpf, sample, 7000);
+    
+    return sample;
+}
+
+/* Volca-style rimshot: bright click with digital character */
+static int32_t synth_rim_volca(voice_t* voice, uint8_t velocity) {
+    /* Rimshot: higher pitch than standard for Volca brightness */
+    uint32_t freq_inc = (700u * 4294967296u) / FS_LOCAL;  /* Higher than standard 600Hz */
+    voice->phase += freq_inc;
+    
+    /* Wavetable for metallic click */
+    uint32_t wavetable_idx = (voice->phase >> 27) & 31u;
+    int32_t sample = volca_wavetable[wavetable_idx];
+    
+    /* Add noise component */
+    int32_t noise_component = noise_next() >> 4;
+    sample = (sample + noise_component) >> 1;
+    
+    /* Digital quantization */
+    sample = volca_quantize(sample, 11);
+    
+    /* Band-pass filter for tightness */
+    sample = bpf_process(&voice->bpf, sample, 700);
+    
+    return sample;
+}
+
+/* Volca-style cowbell: bright metallic with digital character */
+static int32_t synth_cowbell_volca(voice_t* voice, uint8_t velocity) {
+    /* Cowbell: higher frequencies than 808 for Volca brightness */
+    uint32_t freq1_inc = (600u * 4294967296u) / FS_LOCAL;  /* Higher than 808's 540Hz */
+    
+    voice->phase += freq1_inc;
+    
+    /* Wavetable for metallic character */
+    uint32_t wavetable_idx = (voice->phase >> 27) & 31u;
+    int32_t square1 = volca_wavetable[wavetable_idx];
+    
+    /* Second oscillator at different frequency for metallic timbre */
+    uint32_t phase2 = voice->phase + 1610612736u;  /* Offset for ~880Hz */
+    uint32_t wavetable_idx2 = (phase2 >> 27) & 31u;
+    int32_t square2 = volca_wavetable[wavetable_idx2];
+    
+    /* Mix the two oscillators */
+    int32_t sample = (square1 + square2) >> 1;
+    
+    /* Digital quantization */
+    sample = volca_quantize(sample, 10);
+    
+    return sample;
+}
+
 /* Main synthesis dispatcher based on kit style */
 static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
     int32_t sample = 0;
@@ -527,6 +718,8 @@ static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
                 sample = synth_kick_909(voice, velocity);
             } else if (current_kit_style == KIT_STYLE_606) {
                 sample = synth_kick_606(voice, velocity);
+            } else if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_kick_volca(voice, velocity);
             } else {
                 /* Generic kick synthesis */
                 uint32_t freq_inc = (150u * 4294967296u) / FS_LOCAL;
@@ -543,6 +736,8 @@ static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
                 sample = synth_snare_808(voice, velocity);
             } else if (current_kit_style == KIT_STYLE_606) {
                 sample = synth_snare_606(voice, velocity);
+            } else if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_snare_volca(voice, velocity);
             } else {
                 /* Generic snare */
                 uint32_t freq_inc = (180u * 4294967296u) / FS_LOCAL;
@@ -554,29 +749,53 @@ static int32_t synth_drum(voice_t* voice, uint8_t velocity) {
             break;
             
         case DRUM_HAT_CLOSED:
-            sample = synth_hat(voice, velocity, 1);
+            if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_hat_volca(voice, velocity, 1);
+            } else {
+                sample = synth_hat(voice, velocity, 1);
+            }
             break;
             
         case DRUM_HAT_OPEN:
-            sample = synth_hat(voice, velocity, 0);
+            if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_hat_volca(voice, velocity, 0);
+            } else {
+                sample = synth_hat(voice, velocity, 0);
+            }
             break;
             
         case DRUM_CLAP:
-            sample = synth_clap(voice, velocity);
+            if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_clap_volca(voice, velocity);
+            } else {
+                sample = synth_clap(voice, velocity);
+            }
             break;
             
         case DRUM_TOM_LOW:
         case DRUM_TOM_MID:
         case DRUM_TOM_HIGH:
-            sample = synth_tom(voice, velocity, voice->type);
+            if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_tom_volca(voice, velocity, voice->type);
+            } else {
+                sample = synth_tom(voice, velocity, voice->type);
+            }
             break;
             
         case DRUM_RIM:
-            sample = synth_rim(voice, velocity);
+            if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_rim_volca(voice, velocity);
+            } else {
+                sample = synth_rim(voice, velocity);
+            }
             break;
             
         case DRUM_COWBELL:
-            sample = synth_cowbell(voice, velocity);
+            if (current_kit_style == KIT_STYLE_VOLCA) {
+                sample = synth_cowbell_volca(voice, velocity);
+            } else {
+                sample = synth_cowbell(voice, velocity);
+            }
             break;
             
         default:
@@ -1407,12 +1626,23 @@ static void app_main(void)
         down = keys & ~prev_keys;
         prev_keys = keys;
         
-        for (k = 0; k < 27u; k++) {
-            if (down >> k & 1u) {
-                int note = 35 + k + (octave_shift * 12);
-                if (note < 35) note = 35;
-                if (note > 81) note = 81;
-                play((uint32_t)note, 100);     /* fixed velocity for panel keys */
+        /* ---- Issue #202: Note buttons toggle drum mutes in PAGE_MUTE ---- */
+        if (ui_get_current_page(&ui_state) == PAGE_MUTE) {
+            /* In mute view: bottom-row note buttons (bits 0-15) toggle corresponding drum mutes */
+            for (k = 0; k < 16u; k++) {
+                if (down >> k & 1u) {
+                    mixer_toggle_mute(&mixer_state, (int)k);
+                }
+            }
+        } else {
+            /* Normal playing mode: note buttons trigger drums */
+            for (k = 0; k < 27u; k++) {
+                if (down >> k & 1u) {
+                    int note = 35 + k + (octave_shift * 12);
+                    if (note < 35) note = 35;
+                    if (note > 81) note = 81;
+                    play((uint32_t)note, 100);     /* fixed velocity for panel keys */
+                }
             }
         }
         
@@ -1607,8 +1837,22 @@ static void app_main(void)
         }
         
         /* LEDs: light up keys that are sounding (placeholder) */
-        for (k = 0; k < 27u; k++) {
-            fm1_led_key(KEY_LED(k), 0);        /* all off for now */
+        /* ---- Issue #202: LED feedback for mute status in PAGE_MUTE ---- */
+        if (ui_get_current_page(&ui_state) == PAGE_MUTE) {
+            /* In mute view: LED on = unmuted, LED off = muted */
+            for (k = 0; k < 16u; k++) {
+                uint8_t is_muted = mixer_get_mute(&mixer_state, (int)k);
+                fm1_led_key(KEY_LED(k), !is_muted);  /* LED on when unmuted */
+            }
+            /* Turn off LEDs for keys 16-26 (not used in mute view) */
+            for (; k < 27u; k++) {
+                fm1_led_key(KEY_LED(k), 0);
+            }
+        } else {
+            /* Normal mode: all LEDs off (placeholder for future enhancement) */
+            for (k = 0; k < 27u; k++) {
+                fm1_led_key(KEY_LED(k), 0);
+            }
         }
     }
 }
