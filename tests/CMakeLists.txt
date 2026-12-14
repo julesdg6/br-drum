@@ -161,6 +161,10 @@ target_include_directories(test_kit_processing PRIVATE
 
 add_test(NAME kit_processing_tests COMMAND test_kit_processing)
 
+# Korg Volca Drum emulation tests (Issue #204)
+add_executable(test_volca_kit test_volca_kit.c)
+add_test(NAME volca_kit_tests COMMAND test_volca_kit)
+
 # Mixer and Effects tests
 add_executable(test_mixer_effects test_mixer_effects.c
     ${CMAKE_SOURCE_DIR}/core/mixer/mixer.c

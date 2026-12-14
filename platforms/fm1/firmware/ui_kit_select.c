@@ -7,7 +7,7 @@
 #include "ui_theme.h"
 
 /* Drum kit names - only kits with actual implementations */
-#define KIT_SELECT_MAX_KITS 8
+#define KIT_SELECT_MAX_KITS 9
 
 static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {
     "ACOUSTIC",      /* 0 - Sample-based acoustic kit */
@@ -18,6 +18,7 @@ static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {
     "808",           /* 5 - TR-808 style synthesis */
     "909",           /* 6 - TR-909 style synthesis */
     "606",           /* 7 - TR-606 style synthesis */
+    "VOLCA",         /* 8 - Korg Volca Drum emulation (Issue #204) */
 };
 
 void kit_select_init(kit_select_state_t* state)
@@ -44,6 +45,7 @@ void kit_select_set_kit(kit_select_state_t* state, uint8_t kit)
         case 5: current_kit_style = 1; break;  /* KIT_STYLE_808 */
         case 6: current_kit_style = 2; break;  /* KIT_STYLE_909 */
         case 7: current_kit_style = 3; break;  /* KIT_STYLE_606 */
+        case 8: current_kit_style = 5; break;  /* KIT_STYLE_VOLCA (Issue #204) */
         default: current_kit_style = 4; break;  /* KIT_STYLE_GENERIC */
     }
 
