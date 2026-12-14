@@ -96,6 +96,7 @@ GitHub Pages deployments cancel older in-progress deployments so the newest inst
 - **Synthesis engines**: Analog percussion, FM, physical models, noise, sample playback
 - **Enhanced drum synthesis**: Optional multi-layer tone, partial, click, noise, filter, drive, and crush engine
 - **Parameter locks**: Hold a step: PRESETS gives one sound parameter another value for that step only
+- **User kit editor**: Create sample and hybrid kits in the [browser editor](webapp/kit-editor/index.html), with WAV loading and `.brkit.json` import/export
 
 ### Sequencing
 

@@ -1,5 +1,11 @@
 # BR-DRUM Web Applications
 
+## User Kit Editor
+
+Open `kit-editor/index.html` to create and edit user kits in the browser. It supports WAV
+sample loading, waveform preview, trim/fade/gain metadata, MIDI-note mapping, hybrid
+sample/synthesis kits, FM-1 sample-size validation, and `.brkit.json` export/import.
+
 ## FM-1 Firmware Installer
 
 **Live URL (requires GitHub Pages enabled):** https://julesdg6.github.io/br-drum/webapp/installer/
