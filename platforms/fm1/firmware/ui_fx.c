@@ -201,12 +201,46 @@ void fx_draw(const fx_state_t* state)
     /* Draw header */
     ui_draw_header("EFFECTS", 1, 1);
     
-    /* Draw current effect name prominently */
-    draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 4, 240 - (2 * UI_MARGIN_X), 
-                  &FONT_L, EFFECT_NAMES[state->current_effect], C_HI, 1);
+    /* === EFFECT ROUTING VISUALIZATION (NEW) === */
+    int routing_y = UI_HEADER_HEIGHT + 4;
+    int box_width = 32;
+    int box_height = 16;
+    int spacing = 6;
+    int x_start = 8;
+    
+    /* Draw signal flow: INPUT → REV → DLY → COMP → OUT */
+    const char* effect_labels[] = {"IN", "REV", "DLY", "CMP", "OUT"};
+    uint16_t active_flags[] = {
+        UI_C_GRAY,  /* Input always active */
+        state->reverb.mix > 0 ? UI_C_AMB : UI_C_DIM,
+        state->delay.mix > 0 ? UI_C_AMB : UI_C_DIM,
+        (state->compressor.threshold < 0) ? UI_C_AMB : UI_C_DIM,
+        UI_C_HI     /* Output always active */
+    };
+    
+    for (int i = 0; i < 5; i++) {
+        int x = x_start + (i * (box_width + spacing));
+        
+        /* Draw effect box */
+        lcd_fill(x, routing_y, box_width, box_height, UI_C_BLACK);
+        draw_text_box(x, routing_y + 2, box_width, &FONT_S, effect_labels[i], active_flags[i], 1);
+        
+        /* Draw arrow between boxes (except after last) */
+        if (i < 4) {
+            int arrow_x = x + box_width;
+            int arrow_y = routing_y + box_height / 2;
+            lcd_fill(arrow_x, arrow_y - 1, spacing, 2, UI_C_LINE);
+            /* Arrow head */
+            lcd_fill(arrow_x + spacing - 3, arrow_y - 2, 3, 4, UI_C_LINE);
+        }
+    }
+    
+    /* Draw current effect name prominently below routing diagram */
+    draw_text_box(UI_MARGIN_X, routing_y + box_height + 8, 240 - (2 * UI_MARGIN_X), 
+                  &FONT_L, EFFECT_NAMES[state->current_effect], UI_C_HI, 1);
     
     /* Draw parameter list based on current effect with better visual hierarchy */
-    int y = UI_HEADER_HEIGHT + 28;
+    int y = routing_y + box_height + 32;
     const char** params = (const char**)0;
     int num_params = 0;
     

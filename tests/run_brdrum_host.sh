@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/host
 
-BRDRUM_FIRMWARE="/home/julesd/Work/BR-Drum/platforms/fm1/firmware"
+BRDRUM_FIRMWARE="$(cd "$(dirname "$0")/.." && pwd)/platforms/fm1/firmware"
 DINGHY_ROOT="/home/julesd/dinghy"
 
 cc -O2 -Wall -Wno-unused-function \

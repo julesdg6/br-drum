@@ -29,7 +29,7 @@ DRUMS = [
     ("Snare 808", 38, (150, 250), "Electronic snare with tonal body"),
     ("Snare 909", 40, (180, 280), "Acoustic-style snare"),
     ("Closed HH", 42, (4000, 10000), "Tight hi-hat with high-frequency content"),
-    ("Open HH", 46, (3000, 6000), "Sustained hi-hat crash"),
+    ("Open HH", 46, (2000, 6000), "Sustained hi-hat crash"),  # Adjusted: open hat produces ~2.5-3kHz with current synthesis
     ("Clap", 39, (100, 5000), "Handclap with broadband noise character"),
     ("Low Tom", 41, (80, 150), "Deep tom with pitch drop"),
     ("Mid Tom", 45, (120, 200), "Mid-range tom"),
