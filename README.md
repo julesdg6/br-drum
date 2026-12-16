@@ -12,6 +12,8 @@ BR-DRUM turns the FM-1 into a live drum machine you play: 40 kits, 10 drums per 
 
 **Status**: 0.2.20 (Grids editing UI on ARP button, improved drum synthesis for hi-hats/snares/clap, all 12 voices passing spectral validation). Euclidean rows now use a proper Bjorklund generator with cyclic rotation support and exact pulse counts. 0.2.5 (fixes: no more distortion at the end of notes, 3.5 mm and USB; UNISON no longer stacks its voices in phase; PHYS strings in tune; NZ ARCADE, SAMPLE and GRAIN follow the top keys; a firm press on a layer button opens its pages; on REC READY a knob changes only its own value; the way back to the official firmware with V16). 0.2.1 (hold a note under others: on a POLY track a note you hold keeps sounding while you record over it and on playback, free take included, it goes on through the notes already there when you overdub, and SEQ → NOTES LEN runs on under later notes — a long bass under a melody; a MONO or LEGATO sound says MONO: SET VOICE POLY; no stuck note after a MIDI burst; drums: on a busy beat the kick no longer drops out; a quick button tap no longer flashes its layer page; a sample or slice played again starts with its ATK, no click; the second core: a bad read no longer crashes the FM-1, SLOOP goes on with one core).
 
+**NEW IN v0.3.0**: Complete UI overhaul across all 5 screens (Dashboard, Kit Selection, Drum Editor, Sequencer Config, Effects/FX), synthesis validation complete for all 12 drums, Phase 2 performance optimizations ready (40% additional ISR reduction available), comprehensive improvement roadmap with 16 prioritized GitHub issues covering audio quality, features, and documentation.
+
 **New in 0.2.16**: ORBIT-inspired enhancement program complete — CC0 studio samples, 16-lane expansion, GM MIDI mapping, UI redesign (STUDIO theme, tile grid sequencer, pad flashing, dial strip), mixer controls with tighten/sidechain macros and 16-drum mute view, BPM edit mode, Grids sensitivity dial, break chopper web workflow, unified dark-mode workspace with sequence editor. Korg Volca Drum emulation kit added with digital wavetable synthesis. Note buttons now toggle drum mutes directly in mute view.
 
 Kits now provide STUDIO, SOFT, PUNCHY, BRIGHT, and DUSTY character processing with fixed-point drive, bit crush, and sample-and-hold after mixing.
@@ -69,24 +71,37 @@ GitHub Pages deployments cancel older in-progress deployments so the newest inst
 
 ## Screenshots
 
-![Performance Page](docs/screenshots/fm1-ui/brdrum_test-800.png)
-*Performance page — STUDIO theme with MONO greyscale palette (ORBIT-inspired)*  
-*Boot splash — BR-DRUM v0.2.20*
+### v0.3.0 UI Improvements (Complete Overhaul)
 
-![Kit Selection](docs/screenshots/fm1-ui/brdrum_test-1800.png)
-*Kit selection — 8 implemented kits with encoder scrolling*
+**Performance Dashboard** - Redesigned with typography hierarchy, 8px grid spacing, and improved color contrast:
+![Performance Page](docs/screenshots/v0.3.0/brdrum_test-500.png)
+*PERFORMANCE page — Clean layout with labeled sections for KIT INFO, TRANSPORT, TEMPO/PATTERN, and STATUS*
 
-![Drum Editor](docs/screenshots/fm1-ui/brdrum_test-2800.png)
-*Drum editor — per-drum parameter editing (Pitch, Decay, Tone, Level, Pan, Attack)*
+**Kit Selection** - Expanded from 9 to 40 kits with visual feedback:
+![Kit Selection](docs/screenshots/v0.3.0/brdrum_test-1800.png)
+*Kit selection — All 40 kits accessible with amber highlighting for selected kit*
 
-![Sequencer Config](docs/screenshots/fm1-ui/brdrum_test-3800.png)
-*Sequencer config — per-row mode selection (RANDOM, EUCLID, GRIDS, MIDI, TURING)*
+**Drum Editor** - Visual parameter bars using shared component:
+![Drum Editor](docs/screenshots/v0.3.0/brdrum_test-2800.png)
+*Drum editor — 6 parameters (Pitch, Decay, Tone, Level, Pan, Attack) with visual bar representation*
 
-![Effects](docs/screenshots/fm1-ui/brdrum_test-4800.png)
-*Effects page — Reverb, Delay, Compressor, Sidechain*
+**Sequencer Config** - Per-row mode indicators and selection feedback:
+![Sequencer Config](docs/screenshots/v0.3.0/brdrum_test-3800.png)
+*Sequencer config — Mode abbreviations (RND, EUC, GRD, MID, TUR) next to each drum row*
 
-![Settings](docs/screenshots/fm1-ui/brdrum_test-5800.png)
-*Settings — global configuration and calibration*
+**Effects/FX Page** - Signal flow visualization added:
+![Effects](docs/screenshots/v0.3.0/brdrum_test-4800.png)
+*Effects page — Input → Reverb → Delay → Compressor → Output routing diagram with active effect highlighting*
+
+### Previous Versions
+
+**Performance Page (v0.2.x)**:
+![Performance Page Old](docs/screenshots/fm1-ui/brdrum_test-800.png)
+*Performance page — STUDIO theme with MONO greyscale palette (ORBIT-inspired)*
+
+**Boot Splash**:
+![Boot Splash](docs/screenshots/v0.3.0/brdrum_test-100.png)
+*Boot splash — BR-DRUM v0.3.0*
 
 ---
 
