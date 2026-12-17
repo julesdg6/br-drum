@@ -104,6 +104,12 @@ fi
 cp "$PROJECT_ROOT/platforms/fm1/firmware/"*.h firmware/src/
 cp "$PROJECT_ROOT/platforms/fm1/firmware/"*.c firmware/src/
 
+# platform.c lives in Dinghy itself — ensure it's available (it may have been
+# removed from the BR-DRUM tree where it existed only as a convenience symlink)
+if [ ! -f firmware/src/platform.c ] && [ -f "$DINGHY/firmware/src/platform.c" ]; then
+    cp "$DINGHY/firmware/src/platform.c" firmware/src/
+fi
+
 # Update build.py to compile brdrum_fm1.c instead of dinghy.c
 if grep -q "brdrum_fm1.c" tools/build.py; then
     echo "build.py already configured for BR-DRUM"
