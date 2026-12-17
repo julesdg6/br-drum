@@ -1573,25 +1573,25 @@ static void draw_ui_page(void)
         char buf[64];
         int len;
         
-        /* Tighten control (KNOB1) */
-        draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 20, 100, &FONT_L, "TIGHTEN", C_HI, 1);
-        ui_draw_param_bar(40, "", mixer_state.tighten_amount, 0, 127, 100);
+        /* Tighten control (KNOB1) - title at y=28, param bar below at y=64 */
+        draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 8, 100, &FONT_L, "TIGHTEN", C_HI, 1);
+        ui_draw_param_bar(64, "", mixer_state.tighten_amount, 0, 127, 100);
         len = 0;
         buf[len++] = 'K'; buf[len++] = 'N'; buf[len++] = 'O'; buf[len++] = 'B';
         buf[len++] = '1'; buf[len] = 0;
-        draw_text_box(UI_MARGIN_X + 110, 40, 60, &FONT_S, buf, C_GRAY, 0);
+        draw_text_box(UI_MARGIN_X + 110, 64, 60, &FONT_S, buf, C_GRAY, 0);
         
-        /* Sidechain control (KNOB2) */
+        /* Sidechain control (KNOB2) - title at y=100, param bar below at y=136 */
         draw_text_box(UI_MARGIN_X, UI_HEADER_HEIGHT + 80, 100, &FONT_L, "SIDECHAIN", C_HI, 1);
-        ui_draw_param_bar(100, "", mixer_state.sidechain_amount, 0, 127, 100);
+        ui_draw_param_bar(136, "", mixer_state.sidechain_amount, 0, 127, 100);
         len = 0;
         buf[len++] = 'K'; buf[len++] = 'N'; buf[len++] = 'O'; buf[len++] = 'B';
         buf[len++] = '2'; buf[len] = 0;
-        draw_text_box(UI_MARGIN_X + 110, 100, 60, &FONT_S, buf, C_GRAY, 0);
+        draw_text_box(UI_MARGIN_X + 110, 136, 60, &FONT_S, buf, C_GRAY, 0);
         
         /* Info text */
-        draw_text_box(UI_MARGIN_X, 160, 220, &FONT_S, "EDIT:short=mixer  long=mute", C_DIM, 0);
-        draw_text_box(UI_MARGIN_X, 180, 220, &FONT_S, "HOME:back", C_DIM, 0);
+        draw_text_box(UI_MARGIN_X, 170, 220, &FONT_S, "EDIT:short=mixer  long=mute", C_DIM, 0);
+        draw_text_box(UI_MARGIN_X, 190, 220, &FONT_S, "HOME:back", C_DIM, 0);
         
         ui_draw_footer("KNOB1:TIGHTEN KNOB2:SIDECHAIN");
         break;
@@ -1653,7 +1653,7 @@ static void app_main(void)
     int bpm = 120;                            /* Default tempo */
     
     /* Initialize color palette before any drawing */
-    palette_set(4);  /* MONO palette - greyscale hierarchy */
+    palette_set(0);  /* GREEN palette - classic drum machine look */
     
     /* Draw splash screen on boot */
     draw_splash();
