@@ -6,8 +6,8 @@
 #include "ui_common.h"
 #include "ui_theme.h"
 
-/* Drum kit names - only kits with actual implementations */
-#define KIT_SELECT_MAX_KITS 9
+/* Drum kit names - expanded to 40 kits with genre-appropriate names */
+#define KIT_SELECT_MAX_KITS 40
 
 static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {
     "ACOUSTIC",      /* 0 - Sample-based acoustic kit */
@@ -19,6 +19,37 @@ static const char* KIT_NAMES[KIT_SELECT_MAX_KITS] = {
     "909",           /* 6 - TR-909 style synthesis */
     "606",           /* 7 - TR-606 style synthesis */
     "VOLCA",         /* 8 - Korg Volca Drum emulation (Issue #204) */
+    "LINN",          /* 9 - LinnDrum style */
+    "CR78",          /* 10 - Roland CR-78 style */
+    "TR707",         /* 11 - Roland TR-707 style */
+    "TR505",         /* 12 - Roland TR-505 style */
+    "MFB502",        /* 13 - Clavia Nord Drum style */
+    "ELECTRONIC",    /* 14 - Electronic/synth percussion */
+    "INDUSTRIAL",    /* 15 - Industrial/metallic sounds */
+    "JAZZ",          /* 16 - Jazz brush/ride patterns */
+    "FUNK",          /* 17 - Funky syncopated patterns */
+    "LATIN",         /* 18 - Latin percussion */
+    "AFROBEAT",      /* 19 - Afrobeat patterns */
+    "REGGAETON",     /* 20 - Reggaeton dembow */
+    "TRAP",          /* 21 - Trap hi-hats/808s */
+    "DRUM&BASS",     /* 22 - Breakbeat/DnB */
+    "HOUSE",         /* 23 - House 4/4 patterns */
+    "TECHNO",        /* 24 - Techno industrial */
+    "MINIMAL",       /* 25 - Minimal/techno */
+    "AMBIENT",       /* 26 - Ambient/textural */
+    "CINEMATIC",     /* 27 - Cinematic/epic */
+    "RETRO",         /* 28 - Retro/gaming */
+    "CHIPTUNE",      /* 29 - Chiptune/8-bit */
+    "LOFI",          /* 30 - Lo-fi/vintage */
+    "VINTAGE",       /* 31 - Vintage analog */
+    "MODERN",        /* 32 - Modern/produced */
+    "RAW",           /* 33 - Raw/unprocessed */
+    "POLISHED",      /* 34 - Polished/studio */
+    "AGGRESSIVE",    /* 35 - Aggressive/hard */
+    "SOFT",          /* 36 - Soft/gentle */
+    "WARM",          /* 37 - Warm/analog */
+    "BRIGHT+",       /* 38 - Bright+ enhanced */
+    "CUSTOM"         /* 39 - User customizable */
 };
 
 void kit_select_init(kit_select_state_t* state)
