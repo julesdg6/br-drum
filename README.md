@@ -4,7 +4,7 @@ A cross-platform, synthesis-first hybrid drum machine for the M-VAVE FM-1, Linux
 
 Free and open source (GPL-3.0), built on Dinghy for the FM-1, with a shared DSP core that runs everywhere.
 
-[Install from the browser](https://julesdg6.github.io/br-drum/webapp/emulator/) · [Web Editor](https://julesdg6.github.io/br-drum/webapp/editor/) · [Releases](https://github.com/julesdg6/br-drum/releases) · [Report a bug](https://github.com/julesdg6/br-drum/issues)
+[Install from the browser](https://julesdg6.github.io/br-drum/emulator/) · [Web Editor](https://julesdg6.github.io/br-drum/kit-editor/) · [Releases](https://github.com/julesdg6/br-drum/releases) · [Report a bug](https://github.com/julesdg6/br-drum/issues)
 
 ---
 
@@ -143,7 +143,7 @@ GitHub Pages deployments cancel older in-progress deployments so the newest inst
 
 ### From the browser (recommended)
 
-1. Open [https://julesdg6.github.io/br-drum/webapp/emulator/](https://julesdg6.github.io/br-drum/webapp/emulator/)
+1. Open [https://julesdg6.github.io/br-drum/emulator/](https://julesdg6.github.io/br-drum/emulator/)
 2. Click "Install" and follow the prompts
 3. Connect your FM-1 via USB
 4. The installer will find the device and flash the firmware
